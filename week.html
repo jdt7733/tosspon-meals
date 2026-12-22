@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="store.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tosspon Meal Planner</title>
+<meta name="claude:search" content="A weekly family dinner plan laid out for a phone. Every meal shows how long ago it was last on the menu. Each meal is a tile covering one or two nights, with a grip handle to drag it into a new order. Tap a meal to read the recipe or swap it from a filterable list of one- or two-night meals by cooking method, mark nights you eat out with a note about the plans, and use the grocery list grouped by store section with checkboxes and a copy button. Bright kitchen style with a tomato-red header.">
+<link rel="stylesheet" href="fonts/fonts.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#16110f);--ink:light-dark(#201a17,#f4ece6);--muted:light-dark(#6b605a,#b8aba2);--red:light-dark(#b3261e,#8f1f19);--yel:#f6c445;--card:light-dark(#fbf7f4,#221a17);--line:light-dark(#e8dfd8,#3a2f2a);--grip:light-dark(#f1e9e3,#2e2420)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+.band{padding-inline:max(5vw,16px)}
+.in{max-width:1000px;margin:0 auto}
+header{background:var(--red);color:#fff;padding-block:26px 22px}
+h1{font:700 clamp(32px,7vw,50px)/1.05 Fraunces,Georgia,serif;margin:0 0 6px}
+header p{margin:0;color:#ffe9e5;max-width:60ch}
+header .wk{font:700 clamp(20px,3.4vw,26px)/1.2 Fraunces,Georgia,serif;color:#fff;margin:0 0 8px}
+h2{font:700 28px/1.1 Fraunces,Georgia,serif;margin:0 0 12px}
+.days{display:grid;gap:10px;padding-block:20px 8px}
+.d{display:grid;grid-template-columns:52px 64px minmax(0,1fr);background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.d.two{border-left:6px solid var(--yel)}
+.d.out,.d.open{background:transparent;border-style:dashed}
+.d.ghost{opacity:.35}
+.grip{display:flex;align-items:center;justify-content:center;background:var(--grip);border:0;border-right:1px solid var(--line);color:var(--muted);cursor:grab;touch-action:none;padding:0;min-height:44px}
+.grip svg{width:22px;height:22px;fill:currentColor}
+.grip:active{cursor:grabbing}
+.dt{text-align:center;padding:12px 6px;display:flex;flex-direction:column;justify-content:center;gap:10px}
+.dt div span{font-size:14px;color:var(--muted);display:block}
+.dt b{display:block;font:700 24px/1 Fraunces,Georgia,serif}
+.bd{padding:12px 12px 12px 4px}
+.m{font:700 21px/1.2 Fraunces,Georgia,serif;margin:0}
+.s{font-size:15px;color:var(--muted);margin:2px 0 8px}
+.pill{display:inline-block;font:700 13px Figtree,sans-serif;border-radius:20px;padding:1px 9px;margin:0 4px 4px 0}
+.new{background:var(--yel);color:#201a17}
+.n2{border:1.5px solid var(--yel)}
+.acts{display:flex;flex-wrap:wrap;gap:6px}
+.acts button,.btn{border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;font:600 15px Figtree,sans-serif;padding:8px 12px;min-height:44px;cursor:pointer}
+.acts button.p,.btn.p{background:var(--red);border-color:var(--red);color:#fff}
+.float{position:fixed;z-index:4;pointer-events:none;box-shadow:0 14px 30px rgb(0 0 0/.25);transform:rotate(-1deg)}
+.tray{padding-block:4px 20px}
+.tray h3{font:700 17px Figtree,sans-serif;margin:0 0 6px}
+.tray p{margin:0 0 8px;color:var(--muted);font-size:15px}
+.tray .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;border:1.5px dashed var(--line);border-radius:12px;padding:8px 8px 8px 14px;margin-bottom:6px}
+.groc{background:var(--card);border-top:1px solid var(--line);padding-block:26px 40px}
+.gh{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:8px}
+.gh h2{margin:0}
+.secs{columns:2 300px;column-gap:28px}
+.sec{break-inside:avoid;margin-bottom:18px}
+.sec h3{font:700 16px Figtree,sans-serif;margin:0 0 4px;padding-bottom:4px;border-bottom:2px solid var(--yel)}
+label{display:flex;gap:10px;align-items:flex-start;padding:7px 0;cursor:pointer}
+label input{width:22px;height:22px;margin:2px 0 0;accent-color:var(--red);flex:none}
+label small{display:block;color:var(--muted);font-size:13px}
+label.done span{text-decoration:line-through;color:var(--muted)}
+.foot{font-size:14px;color:var(--muted);margin-top:8px}
+#sheet{position:fixed;inset:0;background:rgb(0 0 0/.45);display:none;align-items:flex-end;justify-content:center;z-index:5}
+#sheet.on{display:flex}
+#sheet .b{background:var(--bg);color:var(--ink);width:min(640px,100%);max-height:88%;overflow:auto;border-radius:18px 18px 0 0;padding:20px max(4vw,16px) 28px}
+#sheet ul,#sheet ol{padding-left:20px}
+#sheet h3{margin:16px 0 6px}
+.alt{display:grid;gap:8px}
+.alt button{text-align:left;border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:10px 12px;font:600 16px Figtree,sans-serif;min-height:44px;cursor:pointer}
+.alt small{display:block;font-weight:400;color:var(--muted);font-size:14px}
+.sh{position:sticky;top:-20px;z-index:1;margin:-20px calc(-1*max(4vw,16px)) 14px;padding:18px max(4vw,16px) 14px;background:var(--red);color:#fff;border-radius:18px 18px 0 0}
+.sh .row1{display:flex;gap:12px;align-items:flex-start;justify-content:space-between}
+.sh h2{margin:0;font-size:26px;color:#fff}
+.sh p{margin:4px 0 0;color:#ffe0da;font-size:15px}
+.sh .x{flex:none;width:44px;height:44px;border-radius:50%;border:0;background:#8f1f19;color:#fff;cursor:pointer;display:grid;place-items:center}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;padding-bottom:2px;scrollbar-width:none}
+.chips button{flex:none;display:inline-flex;align-items:center;gap:6px;border:1.5px solid #ffb3a8;background:transparent;color:#fff;border-radius:22px;padding:7px 12px;font:600 15px Figtree,sans-serif;min-height:40px;cursor:pointer}
+.chips button[aria-pressed=true]{background:#fff;color:#b3261e;border-color:#fff}
+.chips .ic{width:18px;height:18px}
+.opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:10px}
+.opt{display:grid;grid-template-columns:48px minmax(0,1fr);gap:12px;align-items:start;text-align:left;border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:14px;padding:12px;font:inherit;cursor:pointer;min-height:44px}
+.opt:hover{border-color:var(--red)}
+.opt.two{border-left:6px solid var(--yel)}
+.bub{width:48px;height:48px;border-radius:50%;background:light-dark(#fbe3df,#3a1d19);color:var(--red);display:grid;place-items:center}
+.bub .ic{width:26px;height:26px}
+.opt b{display:block;font:700 18px/1.2 Fraunces,Georgia,serif}
+.opt .meta{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.opt .meta span{font-size:13px;border:1px solid var(--line);border-radius:20px;padding:0 8px;color:var(--muted)}
+.opt .meta .y{background:var(--yel);border-color:var(--yel);color:#201a17;font-weight:700}
+.opt small{display:block;color:var(--muted);font-size:14px;margin-top:4px}
+.ago{display:flex;align-items:center;gap:5px;margin:2px 0 0;font-size:14px;color:var(--muted)}.ago .ic{width:16px;height:16px}
+.ago.sm{font-size:13px;margin-top:6px}
+.nf{display:grid;gap:10px}.nf .lbl{font-weight:700;font-size:15px}
+.nf input{font:17px Figtree,sans-serif;padding:12px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);min-height:48px;width:100%}
+.chips2{display:flex;flex-wrap:wrap;gap:6px}.chips2 button{border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:22px;padding:7px 12px;font:15px Figtree,sans-serif;min-height:40px;cursor:pointer}
+.empty{color:var(--muted);text-align:center;padding:20px}
+.back{margin-bottom:10px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:6}
+#toast.on{opacity:1}
+.ic{width:20px;height:20px;flex:none;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-4px}
+.acts button,.btn{display:inline-flex;align-items:center;gap:6px}
+.top{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:16px;margin-top:18px;align-items:stretch}
+@media(max-width:640px){.top{grid-template-columns:1fr}}
+.glance{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.gd{background:#8f1f19;border-radius:12px;padding:8px 2px;text-align:center;color:#ffe9e5;font-size:13px;display:flex;flex-direction:column;align-items:center;gap:4px}
+.gd b{font:700 18px/1 Fraunces,Georgia,serif;color:#fff}
+.gd .ic{width:22px;height:22px}
+.gd.cook{background:#fff;color:#b3261e}.gd.cook b{color:#201a17}
+.gd.left{background:var(--yel);color:#5a3d00}.gd.left b{color:#201a17}
+.gd.out{background:transparent;border:1.5px dashed #ffb3a8}
+.gd.open{background:transparent;border:1.5px solid #ffb3a8}
+.key{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:#ffe0da;margin-top:8px}
+.key span{display:inline-flex;align-items:center;gap:4px}.key .ic{width:16px;height:16px}
+.count{background:#fff;color:#201a17;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.count p{margin:0;font-size:15px;color:#6b605a}
+.count .t{font:700 17px Figtree,sans-serif;color:#201a17}
+.step{display:flex;align-items:center;gap:10px}
+.step button{width:48px;height:48px;border-radius:50%;border:0;background:#b3261e;color:#fff;font:700 26px/1 Figtree,sans-serif;cursor:pointer}
+.step button:disabled{background:#e8dfd8;color:#9a8f88;cursor:default}
+.step output{font:700 40px/1 Fraunces,Georgia,serif;min-width:1.4ch;text-align:center}
+.meth{display:inline-flex;align-items:center;gap:5px;font-size:14px;color:var(--muted);margin:0 0 2px}
+.meth .ic{width:18px;height:18px;color:var(--red)}
+.lefto{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:15px}
+.lefto .ic{color:light-dark(#a07400,var(--yel))}
+.d.out .m,.d.open .m{display:flex;align-items:center;gap:8px}
+.sec h3{display:flex;align-items:center;gap:8px}.sec h3 .ic{color:var(--red)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}.float{transform:none}}
+header a.xl{display:inline-flex;align-items:center;gap:6px;margin-top:12px;color:#201a17;background:#f6c445;border-radius:22px;padding:8px 14px;font:600 15px Figtree,sans-serif;text-decoration:none;min-height:40px}header a.xl:focus-visible{outline:3px solid #fff;outline-offset:2px}
+
+.wfind{flex:none;margin-top:6px;width:30px;height:28px;border-radius:20px;display:grid;place-items:center;color:light-dark(#2f5f9e,#9cc0f0);border:1.5px solid light-dark(#9fb8da,#2f5f9e)}.wfind .ic{width:15px;height:15px}
+.wnote{margin:0 0 10px;padding:8px 12px;border-radius:10px;background:light-dark(#e8f0fa,#1d2a3b);color:light-dark(#21416b,#cfe0f5);font-size:14px}
+.addg{display:flex;gap:8px;margin:6px 0 12px}.addg input{flex:1;font:16px Figtree,sans-serif;padding:8px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:40px}.addg .btn{min-height:40px}
+.rc{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:5px;margin-top:6px}.rt{display:flex;gap:6px}.rt .wfind,.rt .stb{margin-top:0}
+.qrow{display:flex;align-items:center;gap:4px;font-size:13px;color:var(--muted)}
+.qrow button{border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;width:28px;height:26px;font:700 16px Figtree,sans-serif;cursor:pointer;padding:0}
+.qrow output{min-width:18px;text-align:center;font-weight:700;color:var(--ink)}
+.rc .lnk{width:auto;border:0;background:none;color:var(--red);font:600 13px Figtree,sans-serif;text-decoration:underline;padding:0 4px}
+.pk{font-weight:700;color:var(--red)}
+.pktip{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:0 0 10px 72px;padding:8px 10px;border-radius:10px;background:light-dark(#fff4d6,#2d2410);border:1.5px solid var(--yel);font-size:13.5px}
+.pktip .ic{width:16px;height:16px;color:light-dark(#a07400,var(--yel))}.pktip span{flex:1 1 180px}
+.pktip button{border:0;background:var(--red);color:#fff;border-radius:8px;padding:5px 10px;font:600 13px Figtree,sans-serif;min-height:32px;cursor:pointer}
+@media(max-width:640px){.pktip{margin-left:0}}
+label small.sz.fav{color:var(--red)}
+label small.sz{color:light-dark(#5a4a3f,#d8c8b6);font-weight:600}
+.gi{display:flex;align-items:flex-start;gap:6px}.gi label{flex:1}
+.stb{flex:none;margin-top:6px;border:1.5px solid;border-radius:20px;padding:2px 9px;font:700 12px Figtree,sans-serif;min-height:28px;cursor:pointer;background:transparent}
+.st-Publix{color:light-dark(#3d7a3a,#8fd18a);border-color:light-dark(#9cc79a,#3d7a3a)}
+.st-Walmart{color:light-dark(#2f5f9e,#9cc0f0);border-color:light-dark(#9fb8da,#2f5f9e)}
+.sf button.st-Publix[aria-pressed=true]{background:#3d7a3a;border-color:#3d7a3a;color:#fff}
+.sf button.st-Walmart[aria-pressed=true]{background:#2f5f9e;border-color:#2f5f9e;color:#fff}
+.deal{display:block;font-style:normal;font-size:12.5px;font-weight:700;color:light-dark(#3d7a3a,#8fd18a)}
+#dealnote{margin:0 0 6px}
+.gf{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 14px}
+.gf button{display:inline-flex;align-items:center;gap:5px;border:1.5px solid var(--line);background:var(--chip,var(--bg));color:var(--ink);border-radius:22px;padding:6px 12px;font:600 14px Figtree,sans-serif;min-height:36px;cursor:pointer}
+.gf button .ic{width:16px;height:16px;color:var(--red)}
+.gf button[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}.gf button[aria-pressed=true] .ic{color:#fff}
+.pic{flex:none;width:30px;height:30px;border-radius:50%;background:var(--bg);border:1px solid var(--line);display:grid;place-items:center;font-size:17px;line-height:1;margin-top:-3px}
+label.done .pic{opacity:.45}
+@media(max-width:640px){.gf{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-inline:-8px;padding-inline:8px}.gf::-webkit-scrollbar{display:none}.gf button{flex:none;min-height:32px;padding:4px 10px;font-size:13.5px}}
+/* THEME START */
+/* binder theme: blue-gray gingham, cream panel, cross-stitch red, folk florals, gold */
+:root{--red:light-dark(#b8382b,#b8432f);--yel:#e6b54a;--ink:light-dark(#3a2a22,#f3e7d6);--muted:light-dark(#6e5d52,#c2b19f);--bg:light-dark(#fffaf1,#211b17);--card:light-dark(#fbf2e2,#2b231d);--line:light-dark(#e6d6bd,#473a2f);--chip:light-dark(#fffaf1,#2f2721);--grip:light-dark(#efe2cc,#352b23);--cream:light-dark(#f3e3c8,#2d251f);--blue:#6d819a;--stitch:light-dark(#b8382b,#e0705f)}
+body{background-color:light-dark(#ffffff,#1a2029);background-image:linear-gradient(90deg,light-dark(rgb(109 129 154/.42),rgb(120 140 168/.22)) 50%,transparent 50%),linear-gradient(light-dark(rgb(109 129 154/.42),rgb(120 140 168/.22)) 50%,transparent 50%);background-size:38px 38px;padding:clamp(10px,2.5vw,28px) clamp(8px,2.5vw,28px)}
+header{background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2280%22%20height%3D%2234%22%20viewBox%3D%220%200%2080%2034%22%3E%3Cpath%20d%3D%22M0%2017Q20%205%2040%2017T80%2017%22%20fill%3D%22none%22%20stroke%3D%22%234f7a4a%22%20stroke-width%3D%222%22/%3E%3Cg%20fill%3D%22%235e8a55%22%3E%3Cellipse%20cx%3D%2233%22%20cy%3D%229%22%20rx%3D%225%22%20ry%3D%222.2%22%20transform%3D%22rotate%28-30%2033%209%29%22/%3E%3Cellipse%20cx%3D%2247%22%20cy%3D%2225%22%20rx%3D%225%22%20ry%3D%222.2%22%20transform%3D%22rotate%28-30%2047%2025%29%22/%3E%3Cellipse%20cx%3D%228%22%20cy%3D%2222%22%20rx%3D%224%22%20ry%3D%221.8%22%20transform%3D%22rotate%2835%208%2022%29%22/%3E%3Cellipse%20cx%3D%2272%22%20cy%3D%2212%22%20rx%3D%224%22%20ry%3D%221.8%22%20transform%3D%22rotate%2835%2072%2012%29%22/%3E%3C/g%3E%3Cg%20fill%3D%22%23b8322a%22%3E%3Ccircle%20cx%3D%2220%22%20cy%3D%226.5%22%20r%3D%224%22/%3E%3Ccircle%20cx%3D%2225.2%22%20cy%3D%2210.3%22%20r%3D%224%22/%3E%3Ccircle%20cx%3D%2223.2%22%20cy%3D%2216.4%22%20r%3D%224%22/%3E%3Ccircle%20cx%3D%2216.8%22%20cy%3D%2216.4%22%20r%3D%224%22/%3E%3Ccircle%20cx%3D%2214.8%22%20cy%3D%2210.3%22%20r%3D%224%22/%3E%3C/g%3E%3Ccircle%20cx%3D%2220%22%20cy%3D%2211.5%22%20r%3D%222.4%22%20fill%3D%22%23e3b448%22/%3E%3Cg%20fill%3D%22%23ec8c96%22%3E%3Ccircle%20cx%3D%2260%22%20cy%3D%2217.5%22%20r%3D%224%22/%3E%3Ccircle%20cx%3D%2265.2%22%20cy%3D%2221.3%22%20r%3D%224%22/%3E%3Ccircle%20cx%3D%2263.2%22%20cy%3D%2227.4%22%20r%3D%224%22/%3E%3Ccircle%20cx%3D%2256.8%22%20cy%3D%2227.4%22%20r%3D%224%22/%3E%3Ccircle%20cx%3D%2254.8%22%20cy%3D%2221.3%22%20r%3D%224%22/%3E%3C/g%3E%3Ccircle%20cx%3D%2260%22%20cy%3D%2222.5%22%20r%3D%222.4%22%20fill%3D%22%23e3b448%22/%3E%3C/svg%3E") top left/80px 34px repeat-x,url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2216%22%20height%3D%228%22%20viewBox%3D%220%200%2016%208%22%3E%3Cpath%20d%3D%22M0%204Q4%200%208%204T16%204%22%20fill%3D%22none%22%20stroke%3D%22%23c9a13b%22%20stroke-width%3D%221.8%22/%3E%3C/svg%3E") left 40px/16px 8px repeat-x,var(--cream)!important;color:var(--ink)!important;padding-top:64px!important;max-width:1240px;margin:0 auto;border-radius:6px 6px 0 0;box-shadow:0 2px 14px rgb(40 50 70/.25)}
+main{background:var(--bg);max-width:1240px;margin:0 auto;border-radius:0 0 6px 6px;box-shadow:0 8px 18px rgb(40 50 70/.25)}
+header .in{max-width:none}
+h1{font:400 clamp(42px,8.5vw,74px)/.95 'Jersey 10',Fraunces,Georgia,serif!important;color:var(--stitch);letter-spacing:.03em;margin:0 0 10px!important;text-shadow:1px 1px 0 light-dark(#f8d9c9,#3a1d19)}
+header p{color:var(--muted)!important}
+header a.xl{background:var(--yel)!important;color:#3a2a22!important;box-shadow:inset 0 0 0 2px #c9a13b}
+header a.xl:focus-visible{outline-color:var(--red)!important}
+.bub{background:light-dark(#f6dcd6,#3a1d19)!important;box-shadow:inset 0 0 0 2px light-dark(#ec8c96,#7a3a3f)}
+.c,.d,.opt{box-shadow:0 1px 0 light-dark(#eadcc6,#000)}
+
+header .wk{color:var(--ink)!important}
+.gd{background:var(--blue)!important;color:#eef2f7!important}.gd b{color:#fff!important}
+.gd.cook{background:#fff!important;color:var(--red)!important;box-shadow:inset 0 0 0 1.5px var(--line)}.gd.cook b{color:#3a2a22!important}
+.gd.left{background:var(--yel)!important;color:#5a3d00!important}.gd.left b{color:#3a2a22!important}
+.gd.out{background:transparent!important;border:1.5px dashed var(--blue)!important;color:var(--muted)!important}.gd.out b,.gd.open b{color:var(--ink)!important}
+.gd.open{background:transparent!important;border:1.5px solid var(--blue)!important;color:var(--muted)!important}
+.key{color:var(--muted)!important}
+.count{background:var(--bg)!important;color:var(--ink)!important;border:1.5px solid var(--line)}
+.count p{color:var(--muted)!important}
+main{overflow:hidden}
+.groc{background:var(--card)!important}
+/* THEME END */
+/* COMPACT START */
+@media(max-width:640px){
+body{padding:8px 6px}
+header{padding-top:54px!important;padding-inline:14px!important}
+h1{font-size:40px!important;margin-bottom:6px!important}
+header p{font-size:14px;line-height:1.4}
+header a.xl{min-height:34px!important;padding:5px 12px!important;font-size:14px!important}
+.sh{padding-top:14px;padding-bottom:10px}.sh h2{font-size:22px}.sh p{font-size:14px}
+.sh .x{width:38px;height:38px}
+.chips{flex-wrap:nowrap;overflow-x:auto;margin-top:8px;gap:5px;margin-inline:calc(-1*max(4vw,16px));padding-inline:max(4vw,16px)}
+.chips::-webkit-scrollbar{display:none}
+.chips button{min-height:32px;padding:4px 10px;font-size:14px;gap:4px}.chips .ic{width:15px;height:15px}
+.chips{flex-wrap:nowrap;overflow:visible;gap:4px;margin-inline:0;padding-inline:0}
+.chips button{flex:1 1 0;justify-content:center;padding:4px 2px;min-width:0}
+.sh .chips:nth-child(2) button{flex-direction:column;gap:1px;font-size:11px;line-height:1.15;white-space:nowrap;letter-spacing:-.15px;padding:4px 0;border-radius:10px;min-height:44px}
+.sh .chips:nth-child(2) button .ic{width:17px;height:17px}
+.days{gap:8px;padding-top:12px}
+.d{grid-template-columns:38px 50px minmax(0,1fr);border-radius:12px}
+.grip svg{width:18px;height:18px}
+.dt{padding:8px 2px;gap:6px}.dt b{font-size:20px}.dt div span{font-size:12px}
+.bd{padding:8px 10px 8px 2px}
+.m{font-size:18px}
+.s{font-size:13px;margin:0 0 6px}
+.meth{font-size:13px;margin:0 0 2px}
+.ago{font-size:12.5px}
+.acts{gap:5px}.acts button,.btn{min-height:34px;padding:4px 10px;font-size:14px;border-radius:9px;gap:4px}.acts .ic{width:16px;height:16px}
+main .band{padding-inline:8px}
+.d{grid-template-columns:34px 44px minmax(0,1fr)}
+.acts button,.btn{padding:4px 8px;font-size:13.5px}.d .acts{flex-wrap:nowrap}.d .acts button{white-space:nowrap}.acts .ic{width:15px;height:15px}
+.lefto{font-size:13px;gap:5px}.lefto .ic{width:16px;height:16px}
+}
+/* COMPACT END */
+</style>
+</head>
+<body>
+<header class="band"><div class="in">
+<h1>Tosspon Meal Planner</h1>
+<p class="wk" id="title">This week's dinners</p>
+<p>Drag a meal by its grip on the left to move it to another night. Tap Swap to trade it for any meal, one night or two. The grocery list updates to match.</p>
+
+<div class="top"><div><div class="glance" id="glance"></div><div class="key" id="key"></div></div>
+<div class="count"><span class="t">Two-night meals this week</span><div class="step"><button id="minus" aria-label="One fewer two-night meal">&minus;</button><output id="cnt" aria-live="polite">0</output><button id="plus" aria-label="One more two-night meal">+</button></div><p id="cntnote"></p></div></div>
+</div></header>
+<main>
+<section class="band"><div class="in"><div class="days" id="days"></div><div class="tray" id="tray"></div>
+<div class="acts"><button id="copyplan"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6v4H9zM7 5H5v16h14V5h-2"/></svg>Copy this week's plan</button><button id="reset"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h11a5 5 0 0 1 0 10H9M8 6 4 10l4 4"/></svg>Start over with the original plan</button></div></div></section>
+<section class="groc band"><div class="in">
+<div class="gh"><h2>Grocery list</h2><div class="acts"><button class="p" id="copy"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6v4H9zM7 5H5v16h14V5h-2"/></svg>Copy list</button><button id="clear">Uncheck all</button></div></div>
+<p class="foot">Tick what you already have. Copy list copies only what's still unticked, ready to paste into Notes or Reminders.</p>
+<form class="addg" id="addg"><input id="addt" maxlength="60" placeholder="Add an item, like paper towels or milk" aria-label="Add an item to the grocery list" autocomplete="off"><button class="btn p" type="submit">Add</button></form>
+<div class="gf sf" id="sfilt" role="group" aria-label="Show one store"></div>
+<p class="foot" id="dealnote"></p>
+<p class="wnote" id="wnote" hidden>For Walmart pickup: tap the magnifying glass on each item to search for it in the Walmart app, then add it to your cart. Nothing is ordered until you check out in the Walmart app.</p>
+<div class="gf" id="gfilt" role="group" aria-label="Show one section"></div>
+<div class="secs" id="list"></div>
+<p class="foot">Your changes and ticks are saved on this phone only.</p>
+</div></section>
+</main>
+<div id="sheet" role="dialog" aria-modal="true"><div class="b" id="sb" tabindex="-1"></div></div>
+<div id="toast" role="status"></div>
+<script>
+{
+const D={"mains": [{"id": "chicken-parm", "name": "Baked Chicken Parmesan", "nights": 1, "tags": ["Oven", "Chicken"], "sides": ["caesar"], "ing": ["6 thawed chicken tenderloins", "Olive oil", "2 tablespoons dry Italian dressing", "1 cup panko bread crumbs", "2-3 eggs", "½ cup marinara sauce", "1/2 cup parmesan cheese", "Fresh sliced mozzarella", "Caesar salad"], "steps": ["Combine egg and Italian dressing in a bowl.", "Combine panko crumbs and parmesan cheese in another bowl.", "Take chicken and dip in egg mixture. Then dip in the panko bread bowl.", "Lay the chicken on a cookie sheet that has been oiled with olive oil.", "Keep repeating this process with all the chicken tenderloins.", "Once filled up, cook the chicken tenderloins at 425 degrees for 15 minutes. Take out after this time and flip on the other side.", "Add marinara sauce and cheese on top of chicken.", "Put back in the oven and bake for another 10 minutes.", "Serve with Caesar salad."], "confirmed": true, "shop": [["6 thawed chicken tenderloins", "Meat"], ["Olive oil", "Pantry staples"], ["2 tablespoons dry Italian dressing", "Spices & sauces"], ["1 cup panko bread crumbs", "Canned & dry goods"], ["2-3 eggs", "Dairy & eggs"], ["½ cup marinara sauce", "Canned & dry goods"], ["1/2 cup parmesan cheese", "Dairy & eggs"], ["Fresh sliced mozzarella", "Dairy & eggs"]]}, {"id": "beef-veggie-soup", "name": "Beef Veggie Soup", "nights": 2, "tags": ["Soup", "Beef"], "sides": ["sc-muffins"], "ing": ["1 package of ground beef", "Montreal steak seasoning", "1 large potato", "A lot of water and dry beef stock", "1 package of fresh carrots", "1 large bottle of vegetable juice or tomato juice", "1 Canned green beans"], "steps": ["Cook the ground beef with the seasoning. While cooking, start filling up a big pot with water and dry beef broth stock. Mix to your tasting preference.", "Peel carrots and add to the pot to boil. Add cooked meat to the pot. Peel potato and add to pot.", "Add drained canned green beans to pot.", "Bring pot to a boil. Make sure both the carrots and the potatoes are cooked through.", "Take carrots out and dice into smaller sizes. Add carrots back to pot.", "Serve with garlic knots or sour cream muffins."], "confirmed": true, "shop": [["1 package of ground beef", "Meat"], ["Montreal steak seasoning", "Spices & sauces"], ["1 large potato", "Produce"], ["A lot of water and dry beef stock", "Canned & dry goods"], ["1 package of fresh carrots", "Produce"], ["1 large bottle of vegetable juice or tomato juice", "Canned & dry goods"], ["1 Canned green beans", "Canned & dry goods"]]}, {"id": "cheddar-biscuit", "name": "Cheddar Biscuit Chicken Casserole", "nights": 2, "tags": ["Casserole", "Chicken"], "sides": [], "ing": ["Cooked chicken- I use instantpot to make shredded chicken", "½ cup of milk", "½ cup of sour cream", "1 can of green beans-1 can of carrots", "1 can cream of chicken WITH HERBS soup", "2 cups of shredded cheddar cheese", "1 box of cheddar bay biscuits", "½ cup of cheddar cheese for biscuits", "Lawry’s season salt"], "steps": ["Spray baking dish with nonstick cooking spray", "Mix cut up chicken, milk, sour cream, cheese, cream of chicken soup, green beans, carrots, and seasoning all together in a bowl. Spread this mixture out in the baking dish.", "Mix the biscuits together according to box directions. Do not bake biscuits. Spread them out on top of the casserole.", "Heat the oven to 400 degrees. Cook casserole for 35-40 minutes. Put foil on top if biscuits are looking too brown."], "confirmed": true, "shop": [["Cooked chicken- I use instantpot to make shredded chicken", "Canned & dry goods"], ["½ cup of milk", "Dairy & eggs"], ["½ cup of sour cream", "Dairy & eggs"], ["1 can of green beans-1 can of carrots", "Canned & dry goods"], ["1 can cream of chicken WITH HERBS soup", "Canned & dry goods"], ["2 cups of shredded cheddar cheese", "Dairy & eggs"], ["1 box of cheddar bay biscuits", "Frozen"], ["½ cup of cheddar cheese for biscuits", "Dairy & eggs"], ["Lawry’s season salt", "Spices & sauces"]]}, {"id": "broccoli-rice", "name": "Broccoli Rice Chicken Casserole", "nights": 2, "tags": ["Casserole", "Chicken"], "sides": [], "ing": ["Cooked chicken- I use crock pot to make shredded chicken", "Cooked broccoli- steam in bag kind", "1 cup of white rice", "1 ½ cups of chicken broth (for rice)", "2 cups shredded cheddar cheese", "½ cup sour cream", "½ milk", "1 can cream of chicken soup", "Olive oil", "Ritz crackers", "butter", "Lawry’s season salt"], "steps": ["Spray baking dish with nonstick cooking spray", "Make chicken broth using water and dry chicken stock.", "Heat up and chop up broccoli after cooked.", "Make white rice in the instant pot. Add chicken broth, rice, and olive oil to instant pot and pressure cook for 14 minutes on high.", "Mix cut up chicken, rice, broccoli, milk, sour cream, and cheese all together in a bowl. Spread this mixture out in the baking dish.", "Heat the oven to 350 degrees. Cook casserole for 30 minutes.", "Crush up ritz cracker and melt butter. Mix butter and ritz crackers together. Add this to the top of the casserole after it has cooked for 30 minutes. Put back in oven and cook for another 10 minutes."], "confirmed": true, "shop": [["Cooked chicken- I use crock pot to make shredded chicken", "Meat"], ["Cooked broccoli- steam in bag kind", "Produce"], ["1 cup of white rice", "Canned & dry goods"], ["1 ½ cups of chicken broth (for rice)", "Canned & dry goods"], ["2 cups shredded cheddar cheese", "Dairy & eggs"], ["½ cup sour cream", "Dairy & eggs"], ["½ milk", "Dairy & eggs"], ["1 can cream of chicken soup", "Canned & dry goods"], ["Olive oil", "Pantry staples"], ["Ritz crackers", "Canned & dry goods"], ["butter", "Dairy & eggs"], ["Lawry’s season salt", "Spices & sauces"]]}, {"id": "broccoli-noodle", "name": "Broccoli Noodle Chicken Casserole", "nights": 2, "tags": ["Casserole", "Chicken"], "sides": [], "ing": ["Cooked chicken- I use instantpot to make shredded chicken", "fresh broccoli", "1/2 box of bowtie pasta", "2 cups shredded WHITE cheddar cheese", "1cup sour cream", "½ cup of milk", "1 can cream of mushroom soup", "Ritz crackers", "butter", "Lawry’s season salt", "cooking spray"], "steps": ["Spray baking dish with nonstick cooking spray", "Boil broccoli heads for 5 minutes in water. Do not cut up after boiled.", "Cook the pasta according to package directions.", "Mix cut up chicken, broccoli, milk, sour cream, cheese, cream of mushroom, cooked pasta and lawrys seasoning all together in a bowl. Spread this mixture out in the baking dish.", "Heat the oven to 375 degrees. Cook casserole for 25 minutes.", "Crush up ritz cracker and melt butter. Mix butter and ritz crackers together. Add this to the top of the casserole after it has cooked for 25 minutes. Put back in oven and cook for another 10 minutes covered with foil."], "confirmed": true, "shop": [["Cooked chicken- I use instantpot to make shredded chicken", "Canned & dry goods"], ["fresh broccoli", "Produce"], ["1/2 box of bowtie pasta", "Canned & dry goods"], ["2 cups shredded WHITE cheddar cheese", "Dairy & eggs"], ["1cup sour cream", "Dairy & eggs"], ["½ cup of milk", "Dairy & eggs"], ["1 can cream of mushroom soup", "Canned & dry goods"], ["Ritz crackers", "Canned & dry goods"], ["butter", "Dairy & eggs"], ["Lawry’s season salt", "Spices & sauces"], ["cooking spray", "Pantry staples"]]}, {"id": "cheeseburger-soup", "name": "Cheeseburger Soup", "nights": 2, "tags": ["Crock pot", "Soup", "Beef"], "sides": ["bread"], "ing": ["6 cups of beef broth (I use water and beef broth seasoning)", "1 package of cheddar cheese", "Frozen bread loaf", "1 bag of fresh carrots", "1 pound of ground beef", "4-6 red potatoes", "4 tablespoons of butter", "1 ½ cups of milk", "¼ cup flour", "cooking spray"], "steps": ["Spray crock pot with nonstick cooking spray.", "Dice the red potatoes and add them to the crock pot.", "Cook the ground beef-season with Montreal steak seasoning- and add to the crock pot.", "Peel carrots and add to crock pot.", "Add 6 cups of water and beef stock seasoning to crock pot.", "Set crock pot on high for 6 hours. Give it enough time to cook the raw potatoes.", "When the potatoes are done, start the cheese rue.", "In a big saucepan, melt butter over low heat.", "Add flour to butter, stir constantly for 2-3 minutes.", "Take some of the beef broth from the crock pot (about 2-4 cups) and add the flour mixture in saucepan.", "Stir and bring broth to a boil, then reduce heat.", "Next add milk and cheese to sauce pan and stir. Once stirred, add this mixture to the crock pot broth. Stir in with whisk. Let sit in crock pot for a bit and then serve with bread.", "Set out frozen bread loaf to thaw. Once risen, cook at 350° for 20 minutes.", "Serve with fresh bread."], "confirmed": true, "shop": [["6 cups of beef broth (I use water and beef broth seasoning)", "Canned & dry goods"], ["1 package of cheddar cheese", "Dairy & eggs"], ["Frozen bread loaf", "Frozen"], ["1 bag of fresh carrots", "Produce"], ["1 pound of ground beef", "Meat"], ["4-6 red potatoes", "Produce"], ["4 tablespoons of butter", "Dairy & eggs"], ["1 ½ cups of milk", "Dairy & eggs"], ["¼ cup flour", "Canned & dry goods"], ["cooking spray", "Pantry staples"]]}, {"id": "alfredo-tortellini", "name": "Chicken Alfredo Tortellini", "nights": 2, "tags": ["Stovetop", "Chicken"], "sides": ["caesar"], "ing": ["raw chicken tenderloins (6-8 depending on how many people serving)", "jar of favorite alfredo sauce", "bag of cheese tortellini", "shredded parmesan cheese", "Caesar salad kit (need 2 for leftovers)", "Montreal chicken seasoning", "Olive oil"], "steps": ["Cut up raw chicken and add it to a pan to cook with olive oil. Add the chicken seasoning to help add flavor. Cook chicken until done.", "Prepare the tortellini how the instructions tell you. Drain from the water after cooked tortellini.", "Add tortellini, cooked chicken, and alfredo sauce to pot and heat up a little to get sauce hot.", "Serve dish with parmesan cheese on top.", "Mix Caesar salad mix and serve with tortellini."], "confirmed": true, "shop": [["raw chicken tenderloins (6-8 depending on how many people serving)", "Meat"], ["jar of favorite alfredo sauce", "Canned & dry goods"], ["bag of cheese tortellini", "Canned & dry goods"], ["shredded parmesan cheese", "Dairy & eggs"], ["Montreal chicken seasoning", "Meat"], ["Olive oil", "Pantry staples"]]}, {"id": "crack-chicken", "name": "Crack Chicken", "nights": 2, "tags": ["Crock pot", "Chicken"], "sides": ["garlic-knots"], "ing": ["One block of cream cheese", "frozen chicken tenderloins (6-8 depending on how many people serving)", "cream of chicken soup", "one cup of chicken broth", "1 packet of dry ranch dip", "1 package of cheddar cheese", "Elbow or bowtie macaroni noodles", "Frozen bread loaf", "1 bag of fresh carrots"], "steps": ["Spray crock pot with nonstick cooking spray. Put frozen chicken in crock pot.", "Mix cream of chicken and chicken broth in a bowl. Put this mixture over the chicken.", "Add cream cheese and ranch dip to crock pot.", "Peel carrots and add to crock pot.", "Set crock pot on high for 3-4 hours.", "Set out frozen bread loaf to thaw. Once risen, cook at 350° for 20 minutes.", "Once chicken is done in crock pot, take it out and shred it. Take carrots and dice them into small chunks.", "Put them back in crock pot, add cheese on top and stir together.", "Turn the crock pot to off.", "Cook macaroni and add to crock pot. Stir in with chicken mixture.", "Serve with fresh bread."], "confirmed": true, "last": "2026-12-16", "shop": [["One block of cream cheese", "Dairy & eggs"], ["frozen chicken tenderloins (6-8 depending on how many people serving)", "Frozen"], ["cream of chicken soup", "Canned & dry goods"], ["one cup of chicken broth", "Canned & dry goods"], ["1 packet of dry ranch dip", "Spices & sauces"], ["1 package of cheddar cheese", "Dairy & eggs"], ["Elbow or bowtie macaroni noodles", "Canned & dry goods"], ["Frozen bread loaf", "Frozen"], ["1 bag of fresh carrots", "Produce"]]}, {"id": "lemon-garlic", "name": "Creamy Lemon Garlic Chicken with Asparagus", "nights": 1, "tags": ["Skillet", "Chicken"], "sides": ["mashed", "green-beans"], "ing": ["6 thawed chicken tenderloins", "1 tablespoon Italian seasoning", "Salt/pepper", "2 tablespoons butter", "Package of asparagus", "Garlic paste", "1 cup heavy cream", "2 tablespoons lemon juice", "¼ cup parmesan cheese", "1 small package of instant mashed potatoes"], "steps": ["Season chicken with Italian dressing, salt, and pepper.", "Cook chicken in a pan with olive oil for about 5-6 minutes per side. Remove from skillet.", "In skillet, add butter and asparagus to cook for 3-4 minutes or until tender. Add garlic paste (about 1-2 tablespoons) and cook for just under a minute.", "Add heavy cream, lemon juice, and parmesan cheese to skillet and stir to combine. Return chicken to the pan and simmer 3-4 minutes or until the sauce has thickened. Taste and add salt or pepper if needed.", "Serve with mashed potatoes."], "confirmed": true, "shop": [["6 thawed chicken tenderloins", "Meat"], ["1 tablespoon Italian seasoning", "Spices & sauces"], ["Salt/pepper", "Pantry staples"], ["2 tablespoons butter", "Dairy & eggs"], ["Package of asparagus", "Produce"], ["Garlic paste", "Spices & sauces"], ["1 cup heavy cream", "Dairy & eggs"], ["2 tablespoons lemon juice", "Canned & dry goods"], ["¼ cup parmesan cheese", "Dairy & eggs"], ["1 small package of instant mashed potatoes", "Canned & dry goods"]]}, {"id": "chipotle-night", "name": "Homemade Chipotle Night", "nights": 2, "tags": ["Crock pot", "Chicken"], "sides": ["chips"], "ing": ["Frozen or raw chicken tenderloins (6-8 strips)", "Bottle of lime juice", "White rice", "5-6 Roma tomatoes", "Packet of taco seasoning", "1 bag of Monterey jack cheese", "Tortilla chips", "Fresh cilantro (1 handful)", "Can of seasoned black beans", "Cup of water (for rice)", "Salt", "Sour cream"], "steps": ["Put the raw or frozen chicken in the crock pot.", "Add lime juice for flavor.", "Add the entire packet of taco seasoning on top of chicken.", "Blend the Roma tomatoes in the food processor to make them into a liquid. Add this to the crock pot. Pour over the chicken.", "Set crock pot to high and cook for 3-4 hours.", "After about 3 hours, drain and rinse the black beans and add them to the crock pot chicken.", "After it’s all done cooking, shred the chicken in the crock pot.", "Use instant pot to make cilantro lime rice.", "Put a cup of water and a cup of white rice in the instant pot.", "Add lime juice and salt. As much as you want for flavor.", "Wash and cut cilantro and add to instant pot.", "Set instant pot on 14 minutes, pressure cook, high. This makes the best rice.", "Once everything is done cooking, use tortilla chips, cheese, chicken/beans and sour cream to your liking to build your rice bowl."], "confirmed": true, "shop": [["Frozen or raw chicken tenderloins (6-8 strips)", "Frozen"], ["Bottle of lime juice", "Canned & dry goods"], ["White rice", "Canned & dry goods"], ["5-6 Roma tomatoes", "Produce"], ["Packet of taco seasoning", "Spices & sauces"], ["1 bag of Monterey jack cheese", "Dairy & eggs"], ["Tortilla chips", "Canned & dry goods"], ["Fresh cilantro (1 handful)", "Produce"], ["Can of seasoned black beans", "Canned & dry goods"], ["Cup of water (for rice)", "Pantry staples"], ["Salt", "Pantry staples"], ["Sour cream", "Dairy & eggs"]]}, {"id": "marinade-chicken", "name": "Marinade Chicken", "nights": 1, "tags": ["Oven", "Chicken"], "sides": ["au-gratin", "green-beans"], "ing": ["5-6 frozen chicken tenderloins", "1 bottle of marinade. I use Lawry’s marinades.", "1 can green beans or peas", "1 box of au gratin potatoes", "milk, water and butter for potatoes"], "steps": ["Put the chicken in a dish and put the marinade over the chicken. Let chicken sit in marinade all day in the fridge.", "Fix the au gratin potatoes in a second dish the way the box tells you. This is when you need a little water, milk, and butter for the potatoes.", "Turn the chicken over and cook in the oven with the au gratin potatoes.", "Set the oven to 375 degrees and put both the potato pan and chicken pan in the oven. They can cook at the same time for 45 minutes.", "Check the chicken to make sure it is done. It may need 10-15 extra minutes to finish cooking thoroughly.", "Serve with your choice of veggie side."], "confirmed": true, "shop": [["5-6 frozen chicken tenderloins", "Frozen"], ["1 bottle of marinade. I use Lawry’s marinades.", "Spices & sauces"], ["1 can green beans or peas", "Canned & dry goods"], ["1 box of au gratin potatoes", "Canned & dry goods"], ["milk, water and butter for potatoes", "Dairy & eggs"]]}, {"id": "poppyseed", "name": "Poppyseed Chicken", "nights": 1, "tags": ["Crock pot", "Chicken"], "sides": ["sc-muffins", "green-beans"], "ing": ["sour cream 16 -24 oz", "frozen chicken tenderloins (5-6 depending on how many people serving)", "poppyseeds", "cream of chicken soup"], "steps": ["Spray crock pot with nonstick cooking spray. Put frozen chicken in crock pot.", "Mix cream of chicken and sour cream in a bowl. Put this mixture over the chicken.", "Add poppyseeds over the creamy mixture.", "Set crock pot on high for 3 hours. This will easily burn so watch it carefully after 3 hours.", "Serve with a veggie and sour cream muffins."], "confirmed": true, "shop": [["sour cream 16 -24 oz", "Dairy & eggs"], ["frozen chicken tenderloins (5-6 depending on how many people serving)", "Frozen"], ["poppyseeds", "Spices & sauces"], ["cream of chicken soup", "Canned & dry goods"]]}, {"id": "sausage-tortellini", "name": "Sausage Tortellini Soup", "nights": 2, "tags": ["Soup", "Sausage"], "sides": [], "ing": ["Fresh sausage", "1 package of dry tortellini", "A lot of water and dry chicken stock", "Parmesan cheese", "1 package of fresh carrots", "Fresh garlic paste"], "steps": ["Cook the sausage. While cooking, start filling up a big pot with water and dry chicken broth stock. Mix to your tasting preference.", "Put pot on to bowl chicken stock water. Add garlic paste (about 2-3 tablespoons) to mixture.", "Peel carrots and add to the pot to boil. Add cooked sausage to the pot.", "Bring pot to a boil. Once water is boiling, add the tortellini and cook the amount the bag tells you.", "Take carrots out and dice into smaller sizes.", "Add carrots back to pot.", "Once tortellini is cooked, turn the stove heat off. If the tortellini cooks too long, it will unravel.", "Serve with parmesan cheese on top."], "confirmed": true, "shop": [["Fresh sausage", "Meat"], ["1 package of dry tortellini", "Canned & dry goods"], ["A lot of water and dry chicken stock", "Canned & dry goods"], ["Parmesan cheese", "Dairy & eggs"], ["1 package of fresh carrots", "Produce"], ["Fresh garlic paste", "Spices & sauces"]]}, {"id": "sheet-pan-sausage", "name": "Sheet Pan Sausage", "nights": 1, "tags": ["Oven", "Sausage"], "sides": [], "ing": ["One package fresh sausages (6 of them)", "1 taco seasoning packet", "1-2 sweet potatoes", "1 bundle of broccoli", "Olive oil"], "steps": ["Set the oven to 400 degrees.", "Cut up sweet potatoes and add olive oil and taco seasoning to potatoes. Cook potatoes in oven on sheet pan for 15 minutes.", "Cut broccoli into bite size pieces and add olive oil. Shape sausage into small balls.", "After sweet potatoes have cooked for 15 minutes, move to one side of the sheet pan and add the broccoli and sausage to the pan. Sprinkle the taco seasoning on the sausage.", "Cook sheet pan for 25 more minutes at 400."], "confirmed": true, "shop": [["One package fresh sausages (6 of them)", "Meat"], ["1 taco seasoning packet", "Spices & sauces"], ["1-2 sweet potatoes", "Produce"], ["1 bundle of broccoli", "Bakery"], ["Olive oil", "Pantry staples"]]}, {"id": "shepherds-pie", "name": "Shepherd’s Pie", "nights": 2, "tags": ["Oven", "Beef"], "sides": [], "ing": ["1 lb ground beef", "1 can canned carrots", "1 can canned green beans", "1 can Hunt’s Tomato Sauce", "1 bag family size instant mashed potatoes", "Montreal steak seasoning", "1 bag of cheddar cheese"], "steps": ["Brown and cook the ground beef. Add steak seasoning for flavor", "Drain green beans and carrots.", "Add meat, veggies, tomato sauce to a pan and mix together.", "Prepare mashed potatoes to your liking and put on top of mixture.", "Add cheddar cheese (or any kind you like) to the top of the mashed potatoes.", "Cook for 30 minutes at 350 degrees.", "Let cool for 5-10 minutes."], "confirmed": true, "last": "2026-12-14", "shop": [["1 lb ground beef", "Meat"], ["1 can canned carrots", "Canned & dry goods"], ["1 can canned green beans", "Canned & dry goods"], ["1 can Hunt’s Tomato Sauce", "Canned & dry goods"], ["1 bag family size instant mashed potatoes", "Canned & dry goods"], ["Montreal steak seasoning", "Spices & sauces"], ["1 bag of cheddar cheese", "Dairy & eggs"]]}, {"id": "sliders", "name": "Ham and Cheese Sliders", "nights": 1, "tags": ["Oven", "Ham"], "sides": ["pw-mac"], "ing": ["1 package of Hawaiian sweet rolls", "1  lb of deli ham", "½ lb of provolone cheese", "1 tablespoon stone ground mustard", "Half a stick of butter", "1 tablespoon of worcestershire sauce", "3-4 tablespoons of brown sugar"], "steps": ["Slice open the rolls and lay the bottom half on tin foil on a cookie platter.", "Put the cheese and ham slices on the rolls.", "Put the top half of the rolls back on the ham and cheese.", "Melt the butter and add the brown sugar, mustard, and worcestershire sauce to the melted butter. Stir together than spoon on the top of the rolls.", "Bake at 350 degrees for 10 minutes.", "Serve with Pioneer Woman macaroni and cheese dish."], "confirmed": true, "shop": [["1 package of Hawaiian sweet rolls", "Bakery"], ["1  lb of deli ham", "Meat"], ["½ lb of provolone cheese", "Dairy & eggs"], ["1 tablespoon stone ground mustard", "Spices & sauces"], ["Half a stick of butter", "Dairy & eggs"], ["1 tablespoon of worcestershire sauce", "Spices & sauces"], ["3-4 tablespoons of brown sugar", "Spices & sauces"]]}, {"id": "enchiladas", "name": "Violet’s Enchiladas", "nights": 1, "tags": ["Oven", "Chicken"], "sides": ["chips"], "ing": ["Cooked shredded chicken", "8-10 small round tortillas", "1 can refried beans", "1 can of red or green mild enchilada sauce", "1 bag of Mexican cheese (or whatever cheese you like)"], "steps": ["Lay the tortillas on the counter top.", "Spread a little refried beans on them.", "Sprinkle shredded chicken on top of beans.", "Sprinkle cheese on top of chicken.", "Roll up tortilla and put in a greased baking dish.", "Cover the tortillas with enchilada sauce and sprinkle more cheese on top.", "Set the oven to 375 degrees and put the baking dish in.", "Cook for 20-25 minutes."], "confirmed": true, "last": "2026-12-18", "shop": [["Cooked shredded chicken", "Meat"], ["8-10 small round tortillas", "Bakery"], ["1 can refried beans", "Canned & dry goods"], ["1 can of red or green mild enchilada sauce", "Canned & dry goods"], ["1 bag of Mexican cheese (or whatever cheese you like)", "Canned & dry goods"]]}, {"id": "white-bean-chili", "name": "White Bean Chili Chicken", "nights": 2, "tags": ["Crock pot", "Chicken"], "sides": ["chips"], "ing": ["One block of cream cheese", "Shredded tortilla chicken, thawed", "chicken broth", "2 cans of Bush’s white bean chili in sauce", "One can corn- drained", "1 taco seasoning packet"], "steps": ["Spray crock pot with nonstick cooking spray. Add all ingredients to crock pot.", "Set crock pot on high for 3-4 hours."], "confirmed": true, "shop": [["One block of cream cheese", "Dairy & eggs"], ["Shredded tortilla chicken, thawed", "Meat"], ["chicken broth", "Canned & dry goods"], ["2 cans of Bush’s white bean chili in sauce", "Canned & dry goods"], ["One can corn- drained", "Canned & dry goods"], ["1 taco seasoning packet", "Spices & sauces"]]}, {"id": "pot-pie", "name": "Chicken Pot Pie", "nights": 1, "tags": ["Oven", "Chicken"], "sides": [], "ing": ["Cooked chicken- I use crock pot to make shredded chicken", "2 celery sticks", "3 carrots", "½ stick of butter", "½ cup frozen peas", "¼ cup all purpose flour", "2 cups of prepared chicken broth (I use the chicken broth concentrate to make this)", "1 cup heavy whipping cream"], "steps": ["See yellow Pioneer Woman cookbook pages 126-127 for instructions on how to prepare the dish."], "confirmed": true, "shop": [["Cooked chicken- I use crock pot to make shredded chicken", "Meat"], ["2 celery sticks", "Produce"], ["3 carrots", "Produce"], ["½ stick of butter", "Dairy & eggs"], ["½ cup frozen peas", "Frozen"], ["¼ cup all purpose flour", "Canned & dry goods"], ["2 cups of prepared chicken broth (I use the chicken broth concentrate to make this)", "Canned & dry goods"], ["1 cup heavy whipping cream", "Dairy & eggs"]]}, {"id": "chicken-spaghetti", "name": "Chicken Spaghetti", "nights": 2, "tags": ["Oven", "Casserole", "Chicken"], "sides": [], "ing": ["Cooked chicken (shred it in the crock pot)", "Box of thin spaghetti", "Jar of sun-dried tomatoes in oil", "2 cans cream of mushroom soup", "2 large bags of cheddar cheese", "Lawry's season salt", "2 cups prepared chicken broth (made from chicken broth concentrate)"], "steps": ["See the yellow Pioneer Woman cookbook, pages 130-131, for how to prepare the dish.", "Bake at 350° for 35-45 minutes."], "src": "Photo of the family recipe card, Dec 12 2026", "confirmed": true, "shop": [["Cooked chicken (shred it in the crock pot)", "Meat"], ["Box of thin spaghetti", "Canned & dry goods"], ["Jar of sun-dried tomatoes in oil", "Canned & dry goods"], ["2 cans cream of mushroom soup", "Canned & dry goods"], ["2 large bags of cheddar cheese", "Dairy & eggs"], ["Lawry's season salt", "Spices & sauces"], ["2 cups prepared chicken broth (made from chicken broth concentrate)", "Canned & dry goods"]]}, {"id": "scalloped-potatoes-ham", "name": "Country Scalloped Potatoes and Ham", "nights": 2, "tags": ["Crock pot", "Ham"], "sides": ["peas"], "ing": ["6-8 potatoes, thinly sliced", "2 packages of cooked ham, diced or cubed", "1 can cream of mushroom soup", "2 cups water", "2 cups shredded cheddar cheese", "1 package dry country style gravy mix"], "steps": ["Spray crock pot with nonstick cooking spray. Put potatoes in crock pot.", "Mix cream of mushroom, gravy mix, and water in a bowl. Whisk then pour over the potatoes.", "Cover and cook on low for 7-9 hours or high for 3-4 hours.", "Top with cheese during the last 30 minutes of cooking. Stir to combine.", "Serve with a veggie."], "confirmed": true, "shop": [["6-8 potatoes, thinly sliced", "Produce"], ["2 packages of cooked ham, diced or cubed", "Meat"], ["1 can cream of mushroom soup", "Canned & dry goods"], ["2 cups water", "Pantry staples"], ["2 cups shredded cheddar cheese", "Dairy & eggs"], ["1 package dry country style gravy mix", "Produce"]]}, {"id": "ranch-chicken", "name": "Ranch Chicken", "nights": 2, "tags": ["Crock pot", "Chicken"], "sides": ["green-beans"], "ing": ["One block of cream cheese", "Frozen chicken tenderloins (6-8 depending on how many people serving)", "Two cups of chicken broth", "1 packet of dry ranch dip", "Thin egg noodles", "cooking spray"], "steps": ["Spray crock pot with nonstick cooking spray. Put frozen chicken in crock pot.", "Make chicken broth using water and dry chicken stock. Pour this over the chicken.", "Add cream cheese and ranch dip to crock pot.", "Set crock pot on high for 3-4 hours.", "Once chicken is done in crock pot, shred it.", "Cook noodles and add to crock pot. Stir in with chicken mixture.", "Serve with a veggie."], "confirmed": true, "shop": [["One block of cream cheese", "Dairy & eggs"], ["Frozen chicken tenderloins (6-8 depending on how many people serving)", "Frozen"], ["Two cups of chicken broth", "Canned & dry goods"], ["1 packet of dry ranch dip", "Spices & sauces"], ["Thin egg noodles", "Canned & dry goods"], ["cooking spray", "Pantry staples"]]}, {"id": "hamburger-casserole", "name": "Hamburger Casserole", "nights": 2, "tags": ["Oven", "Casserole", "Beef"], "sides": ["peas"], "ing": ["1 bag (12 oz) no-yolk egg noodles", "2 cans cream of mushroom soup", "2 lbs ground beef", "1 jar (15 oz) Cheez Whiz", "Shredded cheese for the top (optional)"], "steps": ["Cook the noodles according to the package.", "Brown the ground beef and drain it.", "Mix the noodles, ground beef, cream of mushroom soup and Cheez Whiz in a baking dish.", "Bake at 350° for 25 minutes.", "Sprinkle cheese on top and cook for 5 more minutes. (Optional)"], "src": "Handwritten card, photo Dec 12 2026", "confirmed": true, "shop": [["1 bag (12 oz) no-yolk egg noodles", "Canned & dry goods"], ["2 cans cream of mushroom soup", "Canned & dry goods"], ["2 lbs ground beef", "Meat"], ["1 jar (15 oz) Cheez Whiz", "Canned & dry goods"], ["Shredded cheese for the top (optional)", "Dairy & eggs"]]}, {"id": "honey-garlic-pork-chops", "name": "Honey Garlic Pork Chops", "nights": 1, "tags": ["Skillet", "Pork", "30 minutes"], "sides": ["green-beans"], "source": "The Mom 100", "url": "https://themom100.com/recipe/30-minute-honey-garlic-pork-chops", "ing": ["4 boneless pork chops, about 1 inch thick", "1/2 cup flour", "Salt and pepper", "2 tablespoons butter", "Cooking spray", "2 teaspoons minced garlic", "1 tablespoon cider vinegar or rice wine vinegar", "1 tablespoon soy sauce", "1/4 cup honey", "1/4 teaspoon red pepper flakes (optional)", "Cooked rice, for serving"], "steps": ["Mix the flour with salt and pepper. Coat both sides of each chop and shake off the extra.", "Spray a large skillet, melt the butter over medium-high heat, and brown the chops about 3 minutes a side. They don't need to be cooked through yet. Set them on a plate.", "Turn the heat to medium. Cook the garlic about 1 minute, then add the vinegar, soy sauce, honey, red pepper flakes and 2 tablespoons water. Stir up the browned bits and simmer 1 minute.", "Put the chops back in and turn them in the sauce. Cook a few more minutes until they reach 145° inside (pull them at about 140° and let them rest 5 minutes).", "Spoon the sauce over the chops and serve with rice."], "new": true, "shop": [["4 boneless pork chops, about 1 inch thick", "Meat"], ["1/2 cup flour", "Canned & dry goods"], ["Salt and pepper", "Produce"], ["2 tablespoons butter", "Dairy & eggs"], ["Cooking spray", "Pantry staples"], ["2 teaspoons minced garlic", "Produce"], ["1 tablespoon cider vinegar or rice wine vinegar", "Canned & dry goods"], ["1 tablespoon soy sauce", "Produce"], ["1/4 cup honey", "Produce"], ["1/4 teaspoon red pepper flakes (optional)", "Produce"], ["Cooked rice, for serving", "Canned & dry goods"]]}], "sides": [{"id": "sc-muffins", "name": "Sour Cream Muffins", "family": true, "ing": ["1 cup sour cream", "1 stick of butter", "1 cup of self rising flour"], "steps": ["Melt the butter stick.", "Mix the flour, butter, and sour cream in a bowl.", "Dish out mixture into a cupcake tin. Make sure you spray the tin first with cooking spray.", "Bake for 30 minutes at 350 degrees."], "shop": [["1 cup sour cream", "Dairy & eggs"], ["1 stick of butter", "Dairy & eggs"], ["1 cup of self rising flour", "Canned & dry goods"]]}, {"id": "potato-salad", "name": "Judy Babb’s Potato Salad", "family": true, "ing": ["Potatoes", "Salt", "Mayo", "Eggs", "mustard"], "steps": ["Wash, peel, and dice the potatoes.", "Put potatoes in a pot and fill enough to cover the potatoes. Put a lot of salt in the pot. Boil the potatoes for 18 minutes.", "Boil 4 eggs, peel and smash them. Add salt.", "Drain potatoes and sprinkle the with salt. Place the eggs on top of the potatoes.", "Put 2 big tablespoons of mayo on top of eggs and potatoes.", "Add a dollop of mustard on top of mayo and stir it all together.", "If you want more mayo, you can add more if needed."], "shop": [["Potatoes", "Produce"], ["Salt", "Pantry staples"], ["Mayo", "Spices & sauces"], ["Eggs", "Dairy & eggs"], ["mustard", "Spices & sauces"]]}, {"id": "cheesy-potatoes", "name": "Grandma Cindy’s Cheesy Potatoes", "family": true, "ing": ["1 whole stick of butter", "1 16 oz container of sour cream", "1 can cream of chicken soup", "2 cups of shredded cheddar cheese", "1 bag of cubed hash browns- straight from freezer"], "steps": ["Mix all ingredients together", "Place in greased casserole dish", "Heat the oven to 375 degrees. Cook casserole for 60 minutes. Put foil on top if looking too brown."], "shop": [["1 whole stick of butter", "Dairy & eggs"], ["1 16 oz container of sour cream", "Dairy & eggs"], ["1 can cream of chicken soup", "Canned & dry goods"], ["2 cups of shredded cheddar cheese", "Dairy & eggs"], ["1 bag of cubed hash browns- straight from freezer", "Frozen"]]}, {"id": "hashbrown", "name": "Kelly’s Hashbrown Casserole", "family": true, "ing": ["1 can cream of chicken soup", "1 stick butter melted", "1 cup sour cream", "Salt and pepper", "2 cups shredded cheddar cheese", "2 lbs. bag of frozen hashbrowns", "Topping:", "2/3 stick butter, melted", "4 cups corn flakes"], "steps": ["Combine all ingredients except the hashbrowns first, then add the hashbrowns. Mix well.", "Pour into greased casserole dish.", "Combine topping mixture and add to top of hashbrown layer.", "Bake for 1 hour at 350 degrees.", "You can pre-make the hashbrown layer and store in fridge overnight but the corn flakes need to be done just before baking."], "shop": [["1 can cream of chicken soup", "Canned & dry goods"], ["1 stick butter melted", "Dairy & eggs"], ["1 cup sour cream", "Dairy & eggs"], ["Salt and pepper", "Produce"], ["2 cups shredded cheddar cheese", "Dairy & eggs"], ["2 lbs. bag of frozen hashbrowns", "Frozen"], ["2/3 stick butter, melted", "Dairy & eggs"], ["4 cups corn flakes", "Canned & dry goods"]]}, {"id": "sausage-balls", "name": "Carol Wilson’s Sausage Balls", "family": true, "ing": ["Bisquick- 3 cups", "Yellow cheddar cheese- 4 cups", "Milk ½ cup", "Sausage- 1 lb country breakfast"], "steps": ["Mix all wet ingredients separate from dry ingredient. (Pastor’s wife Kelly McMurray gave me this tip.)", "After wet is fully mixed, add the dry ingredient.", "Roll into balls.", "Bake for 20 minutes at 350 degrees."], "shop": [["Bisquick- 3 cups", "Canned & dry goods"], ["Yellow cheddar cheese- 4 cups", "Dairy & eggs"], ["Milk ½ cup", "Dairy & eggs"], ["Sausage- 1 lb country breakfast", "Meat"]]}, {"id": "sweet-potato-casserole", "name": "Sweet Potato Casserole", "family": true, "ing": ["1-1/2 lb. sweet potatoes", "1/2 cup sugar", "1/2 cup milk", "1 beaten egg", "2 Tbsp. butter, cubed", "1 tsp. vanilla", "Topping: 1/2 cup packed brown sugar", "Topping: 1/3 cup flour", "Topping: 2 Tbsp. butter", "Topping: 1/2 cup pecan pieces"], "steps": ["Scrub and peel sweet potatoes.", "Cut in 1-inch cubes.", "Cook, covered in small amount of water for 25-35 minutes or till tender.", "Drain.", "Combine hot sweet potatoes, sugar, milk, egg, the 3 tablespoons butter and vanilla.", "With wooden spoon stir to break up potatoes, but do not mash them.", "Put mixture into a greased 2-quart baking dish.", "Combine brown sugar and flour.", "Cut in the 2 tablespoons butter till mixture resembles coarse crumbs.", "Stir in pecan pieces and sprinkle mixture over top of potatoes.", "Bake uncovered in a 350-degree oven about 25 minutes or until set.", "Makes 6-8 side dish servings.", "Note: What makes this recipe special is the crusty topping."], "shop": [["1-1/2 lb. sweet potatoes", "Produce"], ["1/2 cup sugar", "Spices & sauces"], ["1/2 cup milk", "Dairy & eggs"], ["1 beaten egg", "Dairy & eggs"], ["2 Tbsp. butter, cubed", "Dairy & eggs"], ["1 tsp. vanilla", "Produce"], ["Topping: 1/2 cup packed brown sugar", "Spices & sauces"], ["Topping: 1/3 cup flour", "Canned & dry goods"], ["Topping: 2 Tbsp. butter", "Dairy & eggs"], ["Topping: 1/2 cup pecan pieces", "Canned & dry goods"]]}, {"id": "caesar", "name": "Caesar salad", "shop": [["Caesar salad kit", "Produce"]]}, {"id": "garlic-knots", "name": "Garlic knots", "shop": [["Garlic knots", "Frozen"]]}, {"id": "bread", "name": "Fresh bread loaf", "shop": [["Frozen bread loaf", "Frozen"]]}, {"id": "mashed", "name": "Mashed potatoes", "shop": [["Instant mashed potatoes", "Canned & dry goods"]]}, {"id": "au-gratin", "name": "Au gratin potatoes", "shop": [["Box of au gratin potatoes", "Canned & dry goods"]]}, {"id": "pw-mac", "name": "Pioneer Woman mac and cheese", "shop": [["Pioneer Woman mac and cheese ingredients (see cookbook)", "Canned & dry goods"]]}, {"id": "green-beans", "name": "Green beans", "shop": [["Green beans", "Canned & dry goods"]]}, {"id": "peas", "name": "Peas", "shop": [["Peas", "Frozen"]]}, {"id": "broccoli", "name": "Steamed broccoli", "shop": [["Steam-in-bag broccoli", "Frozen"]]}, {"id": "corn", "name": "Corn", "shop": [["Corn", "Canned & dry goods"]]}, {"id": "carrots", "name": "Carrots", "shop": [["Carrots", "Produce"]]}, {"id": "salad", "name": "Side salad", "shop": [["Salad greens", "Produce"]]}, {"id": "chips", "name": "Tortilla chips", "shop": [["Tortilla chips", "Canned & dry goods"]]}, {"id": "fruit", "name": "Fresh fruit", "shop": [["Fresh fruit", "Produce"]]}], "plan": {"start": "2026-12-20", "days": [{"main": "cheeseburger-soup"}, {"main": "cheeseburger-soup", "left": true}, {"main": "ranch-chicken"}, {"main": "ranch-chicken", "left": true}, {"main": "sliders"}, {"main": "honey-garlic-pork-chops"}, {"main": "sheet-pan-sausage"}], "extra": [{"id": "honey-garlic-pork-chops", "name": "Honey Garlic Pork Chops", "nights": 1, "tags": ["Skillet", "Pork", "30 minutes"], "sides": ["green-beans"], "source": "The Mom 100", "url": "https://themom100.com/recipe/30-minute-honey-garlic-pork-chops", "ing": ["4 boneless pork chops, about 1 inch thick", "1/2 cup flour", "Salt and pepper", "2 tablespoons butter", "Cooking spray", "2 teaspoons minced garlic", "1 tablespoon cider vinegar or rice wine vinegar", "1 tablespoon soy sauce", "1/4 cup honey", "1/4 teaspoon red pepper flakes (optional)", "Cooked rice, for serving"], "steps": ["Mix the flour with salt and pepper. Coat both sides of each chop and shake off the extra.", "Spray a large skillet, melt the butter over medium-high heat, and brown the chops about 3 minutes a side. They don't need to be cooked through yet. Set them on a plate.", "Turn the heat to medium. Cook the garlic about 1 minute, then add the vinegar, soy sauce, honey, red pepper flakes and 2 tablespoons water. Stir up the browned bits and simmer 1 minute.", "Put the chops back in and turn them in the sauce. Cook a few more minutes until they reach 145° inside (pull them at about 140° and let them rest 5 minutes).", "Spoon the sauce over the chops and serve with rice."]}], "rev": 1}, "prefs": {"au-gratin-potato": {"aisle": "Canned & dry goods", "brand": "Betty Crocker", "custom": false, "name": "au gratin potatoes", "pack": "2-pack", "product": "Betty Crocker Au Gratin Casserole Potatoes", "qty": 1, "size": "8 oz (226g)", "store": "any", "upc": "", "weekly": false}, "canned-carrot": {"aisle": "Canned & dry goods", "brand": "Del Monte", "custom": false, "name": "canned carrots", "pack": "4-pack", "product": "Del Monte Fresh Cut Sliced Carrots with Sea Salt", "qty": 1, "size": "14.5 oz (411g)", "store": "Walmart", "upc": "", "weekly": false}}, "deals": {"ad_dates": "Dec 17 to Dec 23, 2026 (unofficial copy listed Dec 16 to 25)", "checked": "2026-12-18", "source": "publix.weeklyad.us.com (unofficial copy of the Publix ad)", "publix": [{"re": "broth|stock", "deal": "BOGO on Swanson broth or cooking stock, 32 oz"}, {"re": "cheddar|shredded cheese", "deal": "BOGO on Sargento shredded cheese"}, {"re": "ranch", "deal": "BOGO on Hidden Valley dip mix"}, {"re": "cooking spray", "deal": "BOGO on Pam cooking spray"}, {"re": "olive oil", "deal": "BOGO on Bertolli olive oil"}, {"re": "green beans", "deal": "BOGO on Del Monte vegetables"}]}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const IC={book:'M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19V5M8 7h7',swap:'M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7',
+out:'M6 3v7M4 3v4a2 2 0 0 0 4 0V3M6 10v11M18 21V3c-2.5 1-4 3.5-4 7v3h4',home:'M3 11l9-7 9 7M5 10v10h5v-6h4v6h5V10',plus:'M12 5v14M5 12h14',
+left:'M4 10h16v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM3 10l2-4h14l2 4M9 14h6',pot:'M5 10h14v6a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM3 12h2M19 12h2M8 10a4 3 0 0 1 8 0M12 5v2',
+oven:'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM3 8h18M7 5.5h.01M10 5.5h.01M7 12h10v5H7z',
+skillet:'M2 12h13a6.5 6.5 0 0 1-13 0zM15 12h7',soup:'M4 11h16v5a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4zM2 11h20M9 4c-1 1.5 1 2.5 0 4M14 4c-1 1.5 1 2.5 0 4',
+dish:'M3 12h18v4a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3zM1 14h2M21 14h2M6 12a6 3 0 0 1 12 0',copy:'M9 3h6v4H9zM7 5H5v16h14V5h-2',undo:'M4 10h11a5 5 0 0 1 0 10H9M8 6 4 10l4 4',
+sparkle:'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z',grip:'M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01',
+Produce:'M5 19c0-8 6-14 14-14 0 8-6 14-14 14zM5 19l8-8',Meat:'M15 3a5 5 0 0 1 5 5c0 4-5 6-8 6l-4 4a2 2 0 1 1-3-3l4-4c0-3 2-8 6-8z',
+'Dairy & eggs':'M8 3h8v4l2 3v11H6V10l2-3zM6 10h12',Bakery:'M4 10a4 4 0 0 1 4-4h8a4 4 0 0 1 2 7.5V20H6v-6.5A4 4 0 0 1 4 10z',
+Frozen:'M12 2v20M3.5 7l17 10M20.5 7l-17 10',  'Canned & dry goods':'M6 6v12c0 1.1 2.7 2 6 2s6-.9 6-2V6M6 6c0 1.1 2.7 2 6 2s6-.9 6-2-2.7-2-6-2-6 .9-6 2M6 12c0 1.1 2.7 2 6 2s6-.9 6-2',
+'Spices & sauces':'M8 9h8v11H8zM9 9l1-5h4l1 5M11 6.5h.01M13 6.5h.01',Other:'M12 12m-8 0a8 8 0 1 0 16 0a8 8 0 1 0-16 0',
+'Pantry staples':'M7 8h10v11a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2zM8 3h8v5H8z'};
+IC.x='M6 6l12 12M18 6 6 18';
+IC.Household='M7 4h10v16H7zM7 4a3 2 0 0 0 0 4M17 8h2a2 2 0 0 1 0 4h-2';
+IC.search='M11 11m-7 0a7 7 0 1 0 14 0a7 7 0 1 0-14 0M20 20l-4-4';
+IC.pen='M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4';
+const NOTE_IDEAS=['Dinner with the Youth Group','Date night','Birthday dinner','Takeout night','Church potluck','At the grandparents'];
+const ic=n=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[n]||IC.Other}"/></svg>`;
+const METHOD=[['Crock pot','pot'],['Soup','soup'],['Casserole','dish'],['Skillet','skillet'],['Stovetop','skillet'],['Oven','oven']];
+IC.clock='M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 7v5l3 2';
+const NOW=new Date();NOW.setHours(0,0,0,0);
+function ago(m){
+  if(!m.last)return 'First time in the planner';
+  const [a,b,c]=m.last.split('-').map(Number),dd=Math.round((NOW-new Date(a,b-1,c))/864e5);
+  if(dd<=0)return 'Planned for '+new Date(a,b-1,c).toLocaleDateString('en-US',{month:'short',day:'numeric'});
+  const u=dd<14?[dd,'day']:dd<63?[Math.round(dd/7),'week']:[Math.round(dd/30.4),'month'];
+  return 'Last on the menu '+u[0]+' '+u[1]+(u[0]==1?'':'s')+' ago';
+}
+const agoHtml=(m,cls)=>`<p class="${cls}">${ic('clock')}${esc(ago(m))}</p>`;
+const method=m=>{for(const [t,i] of METHOD)if((m.tags||[]).includes(t))return [t,i];return null};
+const M=Object.fromEntries(D.mains.map(m=>[m.id,m])),S=Object.fromEntries(D.sides.map(s=>[s.id,s]));
+const P=D.plan,KEY='tossponWeek2:'+P.start+(P.rev?':'+P.rev:'');
+// The week is a list of blocks: {k:'meal',id,n} | {k:'out',n:1} | {k:'open',n:1}. Blocks past night 7 go to the tray.
+function initial(){
+  const b=[];P.days.forEach((x,i)=>{
+    if(x.out||(P.out||[]).includes(i)){b.push({k:'out',n:1,note:String(x.note||'').slice(0,80)});return}
+    if(x.left){const last=b[b.length-1];if(last&&last.k=='meal'&&last.id==x.main&&last.n==1){last.n=2;return}b.push({k:'out',n:1});return}
+    b.push({k:'meal',id:x.main,n:1});
+  });return b;
+}
+let st={blocks:initial(),tray:[],have:[],store:{},extra:[],qty:{},pack:{}};
+try{const s=self.TossponStore?.get('week/'+KEY)||JSON.parse(localStorage.getItem(KEY)||'null');if(s&&Array.isArray(s.blocks))st=Object.assign(st,s)}catch(_){}
+st.blocks=st.blocks.filter(b=>b.k!='meal'||M[b.id]);st.tray=st.tray.filter(b=>M[b.id]);
+const keep=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(_){}try{self.TossponStore?.put('week/'+KEY,JSON.parse(JSON.stringify(st)))}catch(_){}};
+const [y,mo,da]=P.start.split('-').map(Number);
+const day=i=>new Date(y,mo-1,da+i);
+const fmt=(d,o)=>d.toLocaleDateString('en-US',o);
+document.getElementById('title').textContent='Dinners for '+fmt(day(0),{month:'short',day:'numeric'})+' to '+fmt(day(6),{month:'short',day:'numeric'});
+const nameOf=b=>b.k=='meal'?M[b.id].name:'';
+function reflow(){ // keep exactly 7 nights: overflow meals go to the tray, gaps become open nights
+  let t=0;const keepB=[];
+  for(const b of st.blocks){
+    if(b.k=='open'&&t>=7)continue;
+    if(t+b.n<=7){keepB.push(b);t+=b.n}
+    else if(b.k=='meal')st.tray.push({id:b.id});
+  }
+  while(t<7){keepB.push({k:'open',n:1});t++}
+  st.blocks=keepB;const seen=new Set(st.blocks.filter(b=>b.k=='meal').map(b=>b.id));
+  st.tray=st.tray.filter((x,i,a)=>!seen.has(x.id)&&a.findIndex(z=>z.id==x.id)==i);
+}
+function toast(t){const el=document.getElementById('toast');el.textContent=t;el.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('on'),2200)}
+const GRIPX='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="5" r="1.8"/><circle cx="15" cy="5" r="1.8"/><circle cx="9" cy="12" r="1.8"/><circle cx="15" cy="12" r="1.8"/><circle cx="9" cy="19" r="1.8"/><circle cx="15" cy="19" r="1.8"/></svg>';
+function tile(b,i,start){
+  const dates=Array.from({length:b.n},(_,j)=>day(start+j)).map(d=>`<div><span>${fmt(d,{weekday:'short'})}</span><b>${d.getDate()}</b></div>`).join('');
+  let body;
+  if(b.k=='meal'){const m=M[b.id],sd=(m.sides||[]).map(s=>S[s]?.name).filter(Boolean);
+    const me=method(m);
+    body=`${m.new?'<span class="pill new">'+ic('sparkle')+' New recipe to try</span>':''}${b.n==2?'<span class="pill n2">Two nights</span>':''}${me?`<p class="meth">${ic(me[1])}${esc(me[0])}</p>`:''}<p class="m">${esc(m.name)}</p>${agoHtml(m,'ago')}
+<p class="s">${sd.length?'With '+esc(sd.join(', ')):'&nbsp;'}</p>${b.n==2?`<p class="lefto">${ic('left')}${esc(fmt(day(start+1),{weekday:'long'}))} is leftovers, no cooking</p>`:''}
+<div class="acts"><button class="p" data-r="${i}">${ic('book')}Recipe</button><button data-sw="${i}">${ic('swap')}Swap</button><button data-o="${i}">${ic('out')}Eating out</button></div>`}
+  else if(b.k=='out')body=`<p class="meth">${ic('out')}Eating out</p><p class="m">${esc(b.note||'Eating out')}</p><p class="s">No dinner to make</p><div class="acts"><button class="p" data-note="${i}">${ic('pen')}${b.note?'Edit note':'Add a note'}</button><button data-in="${i}">${ic('home')}We're eating in</button></div>`;
+  else body=`<p class="m">${ic('plus')}Open night</p><p class="s">Pick something, or leave it for leftovers</p><div class="acts"><button class="p" data-sw="${i}">${ic('plus')}Choose a meal</button><button data-o="${i}">${ic('out')}Eating out</button></div>`;
+  const label=b.k=='meal'?nameOf(b):b.k=='out'?'Eating out':'Open night';
+  return `<article class="d ${b.n==2?'two':''} ${b.k}" data-i="${i}"><button class="grip" data-g="${i}" aria-label="Move ${esc(label)}. Drag, or use the up and down arrow keys">${GRIPX}</button><div class="dt">${dates}</div><div class="bd">${body}</div></article>`;
+}
+function days(){
+  let t=0;document.getElementById('days').innerHTML=st.blocks.map((b,i)=>{const h=tile(b,i,t);t+=b.n;return h}).join('');
+  document.getElementById('tray').innerHTML=st.tray.length?`<h3>Didn't fit this week</h3><p>These got bumped when the week filled up. Put one back to swap it in for the last meal, or remove it.</p>${st.tray.map((x,i)=>`<div class="row"><span>${esc(M[x.id].name)}</span><div class="acts"><button data-back="${i}">Put back</button><button data-rm="${i}">Remove</button></div></div>`).join('')}`:'';
+}
+function items(){
+  const g={};
+  for(const b of st.blocks){if(b.k!='meal')continue;const m=M[b.id];
+    const add=(arr)=>{for(const [t,s] of arr||[]){const k=ingKey(t);(g[s]??={});const e=(g[s][k]??={t,who:new Set(),n:0});e.n++;e.who.add(m.name)}};
+    add(m.shop);for(const s of m.sides||[])if(S[s])add(S[s].shop);}
+  const order=['Produce','Meat','Dairy & eggs','Bakery','Frozen','Canned & dry goods','Spices & sauces','Household','Other','Pantry staples'];
+  const out={};for(const s of order)if(g[s])out[s]=Object.entries(g[s]).map(([k,v])=>({k:s+'|'+k,t:v.t,who:[...v.who],n:v.n}));
+  for(const [k,p] of Object.entries(PREF))if(p.weekly&&!(st.dropw||[]).includes(k)){const s=order.includes(p.aisle)?p.aisle:'Other';(out[s]??=[]).push({k:'w|'+k,t:p.name.charAt(0).toUpperCase()+p.name.slice(1),who:['Every week'],weekly:k})}
+  for(const x of st.extra||[]){(out[x.s]??=[]).push({k:'x|'+x.id,t:x.t,who:['Added by you'],extra:x.id})}
+  return order.filter(s=>out[s]&&out[s].length).map(s=>[s,out[s]]);
+}
+const PICS=[[/paper towel|toilet|tissue|napkin/,'🧻'],[/detergent|soap|dish/,'🧼'],[/foil|wrap|trash|bags\b/,'🛍️'],[/cream of (mushroom|chicken)|condensed|\bsoup\b/,'🥫'],[/broth|stock|bouillon/,'🍲'],[/sweet potato/,'🍠'],[/noodle|pasta|spaghetti|macaroni|tortellini|bowtie|penne|ziti|lasagna/,'🍝'],[/cream cheese|cheese|parmesan|mozzarella|cheddar|cheez|velveeta/,'🧀'],[/sour cream|ranch|dressing|mayo|dip\b/,'🥣'],[/egg/,'🥚'],[/milk|heavy cream|half and half|whipping/,'🥛'],[/butter/,'🧈'],[/chicken/,'🍗'],[/ground beef|beef|hamburger|steak|roast/,'🥩'],[/bacon/,'🥓'],[/ham\b|sausage|pepperoni|kielbasa/,'🍖'],[/tortilla chip|chips/,'🌮'],[/tortilla/,'🫓'],[/bread|bun|roll|loaf|biscuit|crescent|knot|panko|crumb/,'🍞'],[/rice/,'🍚'],[/potato|hash ?brown|tater/,'🥔'],[/broccoli/,'🥦'],[/carrot/,'🥕'],[/onion/,'🧅'],[/garlic/,'🧄'],[/bell pepper|green pepper|jalape/,'🫑'],[/tomato|marinara|salsa|ro-?tel/,'🍅'],[/lettuce|salad|romaine|spinach|asparagus|celery|herb/,'🥬'],[/corn\b/,'🌽'],[/bean/,'🫘'],[/pea\b|peas\b/,'🫛'],[/lemon|lime/,'🍋'],[/apple/,'🍎'],[/fruit|berr|grape|banana/,'🍓'],[/pecan|nut\b|nuts|walnut|almond/,'🥜'],[/cracker|ritz/,'🍘'],[/oil|spray/,'🫒'],[/flour/,'🌾'],[/sugar|honey|syrup/,'🍯'],[/salt|pepper|season|spice|powder|paprika|cumin|oregano|basil|mustard|vanilla|cinnamon|taco|chili|gravy mix|packet/,'🧂'],[/sauce|ketchup|worcest/,'🥫']];
+const SECPIC={'Produce':'🥬','Meat':'🥩','Dairy & eggs':'🧀','Bakery':'🍞','Frozen':'🧊','Canned & dry goods':'🥫','Spices & sauces':'🧂','Household':'🧻','Other':'🛒','Pantry staples':'🫙'};
+const pic=(t,s)=>{const l=t.toLowerCase();for(const [re,e] of PICS)if(re.test(l))return e;return SECPIC[s]||'🛒'};
+const AISLE=[['Pantry staples',/^(salt|pepper|olive oil|cooking spray)$/],['Frozen',/frozen|ice cream|hash ?browns|pizza|waffles/],['Canned & dry goods',/cream of|broth|stock|can\b|canned|soup|rice|pasta|noodle|macaroni|bean|sauce|chips|cereal|crackers|flour|sugar|coffee|peanut butter|jelly|snack|cookies/],['Meat',/chicken|beef|sausage|ham\b|turkey|pork|bacon|steak|fish|shrimp|salmon/],['Dairy & eggs',/cheese|milk|cream|butter|egg|yogurt/],['Bakery',/rolls|tortilla|bread|bun|bagel|muffin/],['Spices & sauces',/season|dressing|ranch|mustard|mayo|ketchup|syrup|spice|oil|vinegar/],['Produce',/apple|banana|berr|grape|orange|lemon|lime|lettuce|salad|tomato|potato|onion|carrot|broccoli|pepper|celery|cucumber|avocado|fruit|veg|spinach|corn\b|garlic/]];
+const aisleOf=t=>{const l=t.toLowerCase();for(const [s,re] of AISLE)if(re.test(l))return s;return 'Other'};
+const PACKS=[[/cream of|condensed|\bsoup\b/,4,'4-pack of cans'],[/green beans|corn|peas|carrots.*can|can.*(carrots|vegetable)|canned/,4,'4-pack of cans'],[/tomato sauce|diced tomato/,4,'4-pack of cans'],[/refried beans|black beans|pinto/,4,'4-pack of cans'],[/broth|stock/,2,'2-pack of cartons'],[/ground beef|hamburger/,3,'family pack (about 3 lb)'],[/chicken (tenderloins|breast|thigh)|tenderloins/,2,'family pack'],[/shredded|cheddar|mexican cheese|mozzarella|cheese bag|bag of .*cheese/,2,'2-pack or 2 lb bag'],[/cream cheese/,2,'2-pack'],[/macaroni|pasta|noodle|spaghetti/,3,'3-pack'],[/tortilla/,2,'value pack (20 count)'],[/\beggs?\b/,2,'18 or 24 count'],[/milk/,2,'2-pack of gallons'],[/bread|rolls|buns/,2,'twin pack'],[/chips/,2,'party size bag'],[/butter/,2,'4-pack of sticks, 2 lb'],[/ranch|seasoning packet|dip mix|taco seasoning|gravy mix/,3,'multi-pack of packets']];
+const packOf=t=>{const l=t.toLowerCase();for(const [re,n,lab] of PACKS)if(re.test(l))return {n,lab};return null};
+const SIZES=[[/cream of|condensed/,'10.5 oz can'],[/tomato sauce/,'8 oz can'],[/refried/,'16 oz can'],[/enchilada sauce/,'10 oz can'],[/pasta sauce|marinara/,'24 oz jar'],[/salsa/,'16 oz jar'],[/green beans|corn|peas|carrots.*can|can.*carrots|canned/,'14.5 oz can'],[/beans/,'15 oz can'],[/broth|stock/,'32 oz carton'],[/instant mashed|instant potato/,'family size pouch, about 8 oz'],[/hash ?brown/,'30 oz bag'],[/potato/,'5 lb bag'],[/tenderloin|chicken breast|frozen chicken/,'2.5 lb bag'],[/shredded chicken|cooked chicken|rotisserie/,'1 rotisserie chicken, about 3 cups'],[/ground beef|hamburger/,'1 lb pack'],[/sausage/,'1 lb roll'],[/ham\b/,'1 lb pack'],[/cream cheese/,'8 oz block'],[/sour cream/,'16 oz tub'],[/heavy cream|whipping/,'1 pint (16 fl oz)'],[/milk/,'1 gallon'],[/\beggs?\b/,'1 dozen'],[/butter/,'1 lb (4 sticks)'],[/parmesan/,'8 oz bag'],[/velveeta/,'32 oz block'],[/cheez whiz/,'15 oz jar'],[/cheese/,'8 oz bag (2 cups)'],[/macaroni|noodle|pasta|spaghetti|penne|bowtie|tortellini/,'16 oz box'],[/rice/,'2 lb bag'],[/tortilla chip|chips/,'13 oz bag'],[/tortilla/,'10 count pack'],[/frozen bread|bread loaf/,'1 lb loaf (sold in 3-loaf bags)'],[/garlic knots/,'about 12 oz box'],[/bread|rolls|buns/,'12 count pack'],[/carrots/,'1 lb bag'],[/onion/,'1 medium onion'],[/broccoli/,'12 oz bag'],[/lettuce|salad/,'1 bag or head'],[/ranch|dip mix|seasoning packet|taco seasoning|gravy mix/,'1 oz packet'],[/steak seasoning|season/,'about 3 oz jar'],[/crumbs|panko/,'8 oz canister'],[/ritz|crackers/,'13.7 oz box'],[/flour/,'5 lb bag'],[/sugar/,'4 lb bag'],[/oil/,'16 fl oz bottle'],[/paper towel/,'6 roll pack'],[/toilet|bath tissue/,'12 roll pack']];
+const UNIT=/(\d[\d\/.\s½¼¾⅓-]*|one|two|half a?)\s*(fl\.? oz|oz|ounces?|lbs?|pounds?|cups?|gal|gallons?|quarts?|qt|pints?|tbsp|tablespoons?|tsp|teaspoons?|count|ct|dozen)\b\.?/i;
+const sizeOf=t=>{const m=String(t).match(UNIT),l=String(t).toLowerCase();let pk=null;for(const [re,v] of SIZES)if(re.test(l)){pk=v;break}
+  if(m){const small=/cup|tbsp|tablespoon|tsp|teaspoon/i.test(m[2]);return {v:m[0].trim()+(small&&pk?' (buy a '+pk+')':''),est:false}}return pk?{v:pk,est:true}:null};
+// shared by the recipe box and the meal plan: an ingredient's key for favorites (keep both copies identical)
+const ING_UNITS=/^(lbs?|pounds?|oz|ounces?|cups?|cans?|bags?|box(es)?|jars?|packages?|packets?|pkgs?|blocks?|bottles?|tablespoons?|teaspoons?|tbsp|tsp|sticks?|slices?|loaf|loaves|heads?|bunch(es)?|cloves?|pinch|dash|containers?|tubs?|cartons?|gallons?|quarts?|pints?|dozen|pieces?|handfuls?|bundles?|lot|strips?)\b\.?\s*/;
+const ING_DESC=/\b(fresh|frozen|thawed|cooked|small|large|medium|big|whole|family size|packed|beaten|cubed|diced|sliced|chopped|minced|softened|melted|drained|thinly|favorite|cut into cubes|cut up)\b/g;
+// same item under different recipe wording: map to one name (Jason confirmed caesar salad = the kit, 2026-12-12)
+const ING_ALIAS={'caesar salad':'caesar salad kit','raw chicken tenderloins':'chicken tenderloins','or raw chicken tenderloins':'chicken tenderloins','taco seasoning packet':'taco seasoning','salt/pepper':'salt and pepper','heavy whipping cream':'heavy cream','all purpose flour':'flour','prepared chicken broth':'chicken broth','cheddar cheese':'shredded cheddar cheese','yellow cheddar cheese':'shredded cheddar cheese','hashbrowns':'hash browns'};
+function ingName(t){
+  let s=String(t).toLowerCase().replace(/[’`]/g,"'").replace(/\([^)]*\)/g,' ').replace(/^\s*topping:\s*/,'').split(/,|\s-\s?|-\s|\.\s|\bor whatever\b|\bdepending\b|\sfor\s/)[0].trim();
+  for(let i=0,p='';i<8&&p!=s;i++){p=s;s=s.replace(/^(\d[\d\/.\-–]*|[½¼¾⅓⅔]|(one|two|three|four|five|six|half|a|an|large|small|medium|big|whole)\b)\s*/,'').replace(ING_UNITS,'').replace(/^(of|the)\s+/,'').trim()}
+  s=s.replace(/\s*[\d½¼¾⅓⅔][\d\/.\s–-]*\s*(oz|ounces?|cups?|lbs?|pounds?)?\s*$/,'');
+  s=s.replace(ING_DESC,' ').replace(/[^a-z0-9'&/ -]/g,' ').replace(/\s+/g,' ').trim();
+  return ING_ALIAS[s]||s;
+}
+const ingKey=t=>ingName(t).replace(/oes\b/g,'o').replace(/([^s])s\b/g,'$1').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60)||'item';
+const PREF=D.prefs||{};
+const prefOf=x=>x.weekly?PREF[x.weekly]:PREF[ingKey(x.t)]||null;
+const qtyOf=k=>st.qty[k]||(()=>{const x=items().flatMap(([s,a])=>a).find(y=>y.k==k);const p=x&&prefOf(x);return p&&p.qty||x&&x.n||1})();
+let GF='all',SF2='both';
+const DEALS=(D.deals&&D.deals.publix||[]).map(x=>({re:new RegExp(x.re,'i'),deal:x.deal}));
+const dealOf=t=>{for(const d of DEALS)if(d.re.test(t))return d.deal;return ''};
+const wq=t=>String(t).replace(/\([^)]*\)/g,' ').replace(/^\s*(one|two|three|half|a|an|\d+([\/.\-]\d+)?|[½¼¾⅓])\s*/i,'').replace(/^(lbs?|pounds?|oz|ounces?|cups?|cans?|bags?|boxes?|jars?|packages?|packets?|pkgs?|blocks?|bottles?|tablespoons?|teaspoons?|tbsp|tsp|sticks?)\b\.?\s*/i,'').replace(/^(of|the)\s+/i,'').replace(/\b(or whatever.*|depending.*|family size)\b/i,'').replace(/\s+/g,' ').trim();
+const wlink=(t,p)=>'https://www.walmart.com/search?q='+encodeURIComponent(p&&p.upc?p.upc:p&&p.product?[p.product,p.size].filter(Boolean).join(' '):[p&&p.brand,wq(t),p&&p.size].filter(Boolean).join(' '));
+const storeOf=x=>{if(st.store[x.k])return st.store[x.k];const p=prefOf(x);if(p&&(p.store=='Publix'||p.store=='Walmart'))return p.store;return dealOf(x.t)?'Publix':'Walmart'};
+function qctl(x){const q=qtyOf(x.k);return `<div class="qrow"><button data-q="${esc(x.k)}|-1" aria-label="Fewer">&minus;</button><output aria-label="Quantity">${q}</output><button data-q="${esc(x.k)}|1" aria-label="More">+</button></div>${st.pack[x.k]?`<button class="lnk" data-unpk="${esc(x.k)}">Back to singles</button>`:''}${x.extra?`<button class="lnk" data-rmx="${esc(x.extra)}">Remove</button>`:''}${x.weekly?`<button class="lnk" data-rmw="${esc(x.weekly)}">Skip this week</button>`:''}`}
+function rowExtra(x){
+  const q=qtyOf(x.k),pk=packOf(x.t);
+  return !st.pack[x.k]&&pk&&q>=pk.n?`<div class="pktip">${ic('sparkle')}<span>Buying ${q}? This usually comes as a <b>${esc(pk.lab)}</b>, often cheaper per item.</span><button data-pk="${esc(x.k)}">Switch to ${esc(pk.lab.split(' (')[0])}</button></div>`:'';
+}
+function list(){
+  const all0=items(),secs=all0.map(x=>x[0]),f=secs.includes(GF)?GF:'all';
+  const cnt=w=>all0.reduce((n,[s,a])=>n+a.filter(x=>storeOf(x)==w&&!st.have.includes(x.k)).length,0);
+  document.getElementById('wnote').hidden=SF2!='Walmart';
+  document.getElementById('sfilt').innerHTML=[['both','Both stores'],['Publix','Publix ('+cnt('Publix')+')'],['Walmart','Walmart ('+cnt('Walmart')+')']].map(([v,l])=>`<button data-sf="${v}" class="st-${v}" aria-pressed="${SF2==v}">${esc(l)}</button>`).join('');
+  document.getElementById('gfilt').innerHTML=[['all','All','sparkle'],...secs.map(x=>[x,x=='Pantry staples'?'Pantry':x=='Canned & dry goods'?'Canned & dry':x,x])].map(([v,l,i2])=>`<button data-gf="${esc(v)}" aria-pressed="${f==v}">${ic(i2)}${esc(l)}</button>`).join('');
+  const all=all0.map(([s,a])=>[s,a.filter(x=>SF2=='both'||storeOf(x)==SF2)]).filter(([s,a])=>a.length);
+  document.getElementById('list').innerHTML=all.filter(([s])=>f=='all'||s==f).map(([s,a])=>`<div class="sec"><h3>${ic(s)}${esc(s=='Pantry staples'?'Check the pantry':s)}</h3>${a.map(x=>{const on=st.have.includes(x.k),w=storeOf(x),dl=dealOf(x.t);return `<div class="gi"><label class="${on?'done':''}"><input type="checkbox" data-k="${esc(x.k)}"${on?' checked':''}><span class="pic" aria-hidden="true">${pic(x.t,s)}</span><span>${esc(x.t)}${st.pack[x.k]?`<b class="pk"> · ${esc(st.pack[x.k])}</b>`:''}${(p=>p&&(p.brand||p.size||p.product||p.pack)?`<small class="sz fav">Your pick: ${esc([p.product||p.brand,p.size,p.pack].filter(Boolean).join(', '))}</small>`:'')(prefOf(x))}${(z=>z&&!(prefOf(x)?.size)?`<small class="sz">${z.est?'Typical size':'Recipe amount'}: ${esc(z.v)}</small>`:'')(sizeOf(x.t))}<small>${esc(x.who.join(', '))}</small>${dl&&w=='Publix'?`<em class="deal">${esc(dl)}</em>`:''}</span></label><div class="rc"><div class="rt">${w=='Walmart'?`<a class="wfind" href="${esc(wlink(x.t,prefOf(x)))}" target="_blank" rel="noopener" aria-label="Find ${esc(wq(x.t))} at Walmart">${ic('search')}</a>`:''}<button class="stb st-${w}" data-mv="${esc(x.k)}" aria-label="Buy at ${w}. Tap to move to ${w=='Publix'?'Walmart':'Publix'}">${w}</button></div>${qctl(x)}</div></div>${rowExtra(x)}`}).join('')}</div>`).join('')||'<p class="foot">Nothing on this list.</p>';
+}
+function glance(){
+  const g=[];for(const b of st.blocks){if(b.k=='meal'){g.push(['cook','pot',M[b.id].name]);if(b.n==2)g.push(['left','left','Leftovers'])}else g.push(b.k=='out'?['out','out',b.note||'Eating out']:['open','plus','Open night'])}
+  document.getElementById('glance').innerHTML=g.slice(0,7).map(([c,i,t],k)=>{const d=day(k);return `<div class="gd ${c}" title="${esc(t)}">${fmt(d,{weekday:'narrow'})}<b>${d.getDate()}</b>${ic(i)}</div>`}).join('');
+  document.getElementById('key').innerHTML=`<span>${ic('pot')}Cook</span><span>${ic('left')}Leftovers</span><span>${ic('out')}Eating out</span><span>${ic('plus')}Open</span>`;
+  const outs=st.blocks.filter(b=>b.k=='out').length,max=Math.floor((7-outs)/2),n=st.blocks.filter(b=>b.k=='meal'&&b.n==2).length,cook=st.blocks.filter(b=>b.k=='meal').length;
+  document.getElementById('cnt').textContent=n;document.getElementById('minus').disabled=n<=0;document.getElementById('plus').disabled=n>=max;
+  document.getElementById('cntnote').textContent=`${cook} night${cook==1?'':'s'} of cooking, ${n} of leftovers${outs?', '+outs+' out':''}. Tap + or − and the week re-plans around what you've kept.`;
+}
+const PROT=['Chicken','Beef','Sausage','Ham','Pork'];
+function pick(n,used){
+  const cnt={};for(const id of used){const p=(M[id].tags||[]).find(t=>PROT.includes(t));if(p)cnt[p]=(cnt[p]||0)+1}
+  const c=D.mains.filter(m=>m.nights==n&&!used.has(m.id)&&!m.new);
+  c.sort((a,b)=>{const pa=cnt[(a.tags||[]).find(t=>PROT.includes(t))]||0,pb=cnt[(b.tags||[]).find(t=>PROT.includes(t))]||0;return pa-pb||(b.confirmed?1:0)-(a.confirmed?1:0)||Math.random()-.5});
+  if(c[0])return c[0];
+  // nothing left with that length: any unused meal, served for n nights
+  return D.mains.find(m=>!used.has(m.id));
+}
+function rebalance(T){
+  const blocks=st.blocks.filter(b=>b.k!='open'),outs=blocks.filter(b=>b.k=='out').length,avail=7-outs;
+  T=Math.max(0,Math.min(T,Math.floor(avail/2)));let need1=avail-2*T,need2=T;
+  const res=[];
+  for(const b of blocks){
+    if(b.k=='out'){res.push(b);continue}
+    if(b.n==2&&need2>0){need2--;res.push(b)}else if(b.n==1&&need1>0){need1--;res.push(b)}else res.push({k:'slot'})
+  }
+  const used=new Set(res.filter(b=>b.k=='meal').map(b=>b.id));
+  const fill=()=>{const n=need2>0?2:need1>0?1:0;if(!n)return null;n==2?need2--:need1--;const m=pick(n,used);if(!m)return null;used.add(m.id);return {k:'meal',id:m.id,n}};
+  for(let i=0;i<res.length;i++)if(res[i].k=='slot'){const f=fill();f?res[i]=f:res.splice(i--,1)}
+  for(let f;(f=fill());)res.splice(Math.floor(Math.random()*(res.length+1)),0,f);
+  st.blocks=res;st.tray=[];
+}
+function render(){glance();days();list()}
+function commit(msg){reflow();keep();render();if(msg)toast(msg)}
+const sheet=document.getElementById('sheet'),sb=document.getElementById('sb');
+function openSheet(h,sw){sb.dataset.sw=sw??'';sb.innerHTML=h+'<p><button class="btn" data-close>Close</button></p>';sheet.classList.add('on');sb.scrollTop=0;sb.focus({preventScroll:true})}
+function closeSheet(){sheet.classList.remove('on')}
+function recipeHtml(m){
+  const sd=(m.sides||[]).map(s=>S[s]).filter(Boolean);
+  return `<h2>${esc(m.name)}</h2>${m.url&&/^https:\/\//.test(m.url)?`<p><a href="${esc(m.url)}">Original recipe from ${esc(m.source||'the web')}</a></p>`:''}
+<h3>Ingredients</h3><ul>${(m.ing||[]).map(i=>`<li>${esc(i)}</li>`).join('')}</ul><h3>Steps</h3><ol>${(m.steps||[]).map(i=>`<li>${esc(i)}</li>`).join('')}</ol>
+${sd.filter(s=>s.steps?.length).map(s=>`<h3>${esc(s.name)}</h3><ul>${s.ing.map(i=>`<li>${esc(i)}</li>`).join('')}</ul><ol>${s.steps.map(i=>`<li>${esc(i)}</li>`).join('')}</ol>`).join('')}`;
+}
+let SF={m:'all',l:'all'};
+const FILT=[['all','All','sparkle'],['Crock pot','Crock pot','pot'],['Oven','Oven','oven'],['Stovetop','Stovetop','skillet'],['Soup','Soup','soup'],['Casserole','Casserole','dish']];
+const hasM=(m,f)=>f=='all'||(m.tags||[]).includes(f)||(f=='Stovetop'&&(m.tags||[]).includes('Skillet'));
+function swapHtml(i){
+  const b=st.blocks[i],inUse=new Set(st.blocks.filter(x=>x.k=='meal').map(x=>x.id));
+  const list=D.mains.filter(m=>!inUse.has(m.id)&&hasM(m,SF.m)&&(SF.l=='all'||m.nights==+SF.l));
+  list.sort((x,y)=>y.nights-x.nights||x.name.localeCompare(y.name));
+  const note=b.k=='meal'&&b.n==2?'A one-night pick leaves the second night open.':b.k=='meal'?'A two-night pick uses the next night too, and later meals shift a day.':'A two-night pick uses the next night too.';
+  const chip=(k,v,l,i2)=>`<button data-f${k}="${v}" aria-pressed="${SF[k]==v}">${i2?ic(i2):''}${l}</button>`;
+  const card=m=>{const me=method(m),sd=(m.sides||[]).map(s=>S[s]?.name).filter(Boolean),pr=(m.tags||[]).find(t=>PROT.includes(t));
+    return `<button class="opt${m.nights==2?' two':''}" data-pick="${i}|${esc(m.id)}"><span class="bub">${ic(me?me[1]:'dish')}</span><span><b>${esc(m.name)}</b>
+<span class="meta">${m.nights==2?'<span class="y">Two nights</span>':'<span>One night</span>'}${me?`<span>${esc(me[0])}</span>`:''}${pr?`<span>${esc(pr)}</span>`:''}</span>
+${sd.length?`<small>With ${esc(sd.join(', '))}</small>`:''}${agoHtml(m,'ago sm')}</span></button>`};
+  return `<div class="sh"><div class="row1"><div><h2>${b.k=='meal'?ic('swap')+' Swap '+esc(nameOf(b)):ic('plus')+' Choose a meal'}</h2><p>${note}</p></div><button class="x" data-close aria-label="Close"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+<div class="chips">${FILT.map(([v,l,i2])=>chip('m',v,l,i2)).join('')}</div>
+<div class="chips">${chip('l','all','Any length')}${chip('l','2','Two nights','left')}${chip('l','1','One night','pot')}</div></div>
+${list.length?`<div class="opts">${list.map(card).join('')}</div>`:`<p class="empty">Nothing left that matches. Try another filter.</p>`}`;
+}
+const daysEl=document.getElementById('days');
+document.body.addEventListener('click',async e=>{
+  const b=e.target.closest('button');
+  if(e.target==sheet||b?.hasAttribute('data-close')){closeSheet();return}
+  if(!b||b.dataset.g!==undefined)return;
+  const ds=b.dataset;
+  if(ds.r)openSheet(recipeHtml(M[st.blocks[+ds.r].id]));
+  else if(ds.sw){SF={m:'all',l:'all'};openSheet(swapHtml(+ds.sw),+ds.sw)}
+  else if(ds.fm||ds.fl){if(ds.fm)SF.m=ds.fm;if(ds.fl)SF.l=ds.fl;const y=sb.scrollTop;sb.innerHTML=swapHtml(sb.dataset.sw)+'<p><button class="btn" data-close>Close</button></p>';sb.scrollTop=Math.min(y,0)}
+  else if(ds.pick){const [i,id]=ds.pick.split('|'),old=st.blocks[+i];st.blocks[+i]={k:'meal',id,n:M[id].nights};
+    if(old.k=='meal'&&old.n==2&&M[id].nights==1)st.blocks.splice(+i+1,0,{k:'open',n:1});
+    if(old.k=='open'&&M[id].nights==2){const nx=st.blocks[+i+1];if(nx&&nx.k=='open')st.blocks.splice(+i+1,1)}
+    closeSheet();commit('Changed to '+M[id].name)}
+  else if(ds.o){const i=+ds.o,x=st.blocks[i];
+    if(x.k=='open')st.blocks[i]={k:'out',n:1};
+    else{st.blocks.splice(i,0,{k:'out',n:1})}
+    commit(x.k=='meal'?M[x.id].name+' moved to the next night':'')}
+  else if(ds.note){const i=+ds.note,x=st.blocks[i];
+    openSheet(`<div class="sh"><div class="row1"><div><h2>${ic('out')} What's the plan?</h2><p>${esc(fmt(day(startOf(i)),{weekday:'long',month:'short',day:'numeric'}))}</p></div><button class="x" data-close aria-label="Close"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div></div>
+<form id="nf" data-i="${i}" class="nf"><label for="ntext" class="lbl">Note for this night</label><input id="ntext" maxlength="80" value="${esc(x.note||'')}" placeholder="Dinner with the Youth Group" autocomplete="off">
+<div class="chips2">${NOTE_IDEAS.map(n=>`<button type="button" data-idea="${esc(n)}">${esc(n)}</button>`).join('')}</div>
+<div class="acts"><button class="p" type="submit">${ic('pen')}Save note</button>${x.note?'<button type="button" data-clearnote>Clear note</button>':''}</div></form>`);
+    setTimeout(()=>document.getElementById('ntext')?.focus(),50)}
+  else if(ds.idea!==undefined){document.getElementById('ntext').value=ds.idea}
+  else if(b.hasAttribute('data-clearnote')){const i=+document.getElementById('nf').dataset.i;st.blocks[i].note='';closeSheet();commit('Note cleared')}
+  else if(ds.in){const i=+ds.in;st.blocks.splice(i,1);if(st.tray.length){const t=st.tray.shift();st.blocks.push({k:'meal',id:t.id,n:M[t.id].nights})}commit('')}
+  else if(ds.back){const t=st.tray.splice(+ds.back,1)[0];let j=st.blocks.findIndex(x=>x.k=='open');
+    if(j<0){for(j=st.blocks.length-1;j>=0&&st.blocks[j].k!='meal';j--);}
+    const bump=st.blocks[j];st.blocks[j]={k:'meal',id:t.id,n:M[t.id].nights};if(bump&&bump.k=='meal')st.tray.push({id:bump.id});
+    if(bump&&bump.n==2&&M[t.id].nights==1)st.blocks.splice(j+1,0,{k:'open',n:1});commit(M[t.id].name+' is back in')}
+  else if(ds.rm){st.tray.splice(+ds.rm,1);commit('')}
+  else if(b.id=='plus'||b.id=='minus'){const n=st.blocks.filter(x=>x.k=='meal'&&x.n==2).length+(b.id=='plus'?1:-1);rebalance(n);commit(n+' two-night meal'+(n==1?'':'s')+' this week')}
+  else if(b.id=='copyplan'){
+    let s=0;const lines=[];for(const x of st.blocks){const d=day(s);const lab=fmt(d,{weekday:'short',month:'short',day:'numeric'});
+      if(x.k=='meal'){lines.push(lab+': '+M[x.id].name+' ['+x.id+']');if(x.n==2)lines.push(fmt(day(s+1),{weekday:'short',month:'short',day:'numeric'})+': Leftovers')}
+      else lines.push(lab+': '+(x.k=='out'?'Eating out'+(x.note?' - '+x.note:''):'Open night'));s+=x.n}
+    const txt=document.getElementById('title').textContent+'\n'+lines.join('\n');
+    try{await navigator.clipboard.writeText(txt);toast('Plan copied')}catch(_){toast('Copy is blocked here')}}
+  else if(b.id=='reset'){st.blocks=initial();st.tray=[];commit('Back to the original plan')}
+  else if(b.id=='clear'){st.have=[];keep();list()}
+  else if(b.id=='copy'){
+    const txt=(SF2=='both'?'':SF2+' list\n\n')+items().map(([s,a])=>{const l=a.filter(x=>!st.have.includes(x.k)&&(SF2=='both'||storeOf(x)==SF2));return l.length?s+'\n'+l.map(x=>'- '+x.t+((p=>p&&(p.brand||p.size)?' ['+[p.brand,p.size].filter(Boolean).join(', ')+']':'')(prefOf(x)))+((z=>z&&z.est&&!(prefOf(x)?.size)?' ('+z.v+')':'')(sizeOf(x.t)))+(st.pack[x.k]?' ('+st.pack[x.k]+')':'')+(qtyOf(x.k)>1?' x'+qtyOf(x.k):'')).join('\n'):''}).filter(Boolean).join('\n\n');
+    try{await navigator.clipboard.writeText(txt);toast('List copied')}catch(_){toast('Copy is blocked here. Select the list and copy it.')}
+  }
+});
+// Drag only from the grip: pointer capture on the handle, so scrolling anywhere else is untouched.
+let drag=null;
+daysEl.addEventListener('pointerdown',e=>{
+  const g=e.target.closest('.grip');if(!g||e.button>0)return;
+  e.preventDefault();const tileEl=g.closest('.d'),r=tileEl.getBoundingClientRect();
+  const fl=tileEl.cloneNode(true);fl.classList.add('float');Object.assign(fl.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px'});document.body.append(fl);
+  tileEl.classList.add('ghost');
+  drag={from:+tileEl.dataset.i,to:+tileEl.dataset.i,dy:e.clientY-r.top,fl,el:tileEl,g,y:e.clientY};
+  scrollLoop();
+});
+const mark=document.createElement('div');mark.style.cssText='height:6px;border-radius:3px;background:var(--red);margin:-8px 0';
+function place(){
+  const others=[...daysEl.querySelectorAll('.d')].filter(x=>x!=drag.el);let to=others.length;
+  for(let k=0;k<others.length;k++){const r=others[k].getBoundingClientRect();if(drag.y<r.top+r.height/2){to=k;break}}
+  drag.to=to;others[to]?daysEl.insertBefore(mark,others[to]):daysEl.append(mark);
+}
+addEventListener('pointermove',e=>{if(!drag)return;drag.y=e.clientY;drag.fl.style.top=(e.clientY-drag.dy)+'px';place()});
+function scrollLoop(){if(!drag)return;const h=innerHeight;if(drag.y<70)scrollBy(0,-12);else if(drag.y>h-70)scrollBy(0,12);requestAnimationFrame(scrollLoop)}
+function endDrag(){if(!drag)return;const {from,to,fl}=drag;fl.remove();mark.remove();drag=null;
+  if(from!=to){const [b]=st.blocks.splice(from,1);st.blocks.splice(to,0,b);commit(b.k=='meal'?M[b.id].name+' moved':'Moved')}else render()}
+addEventListener('pointerup',endDrag);addEventListener('pointercancel',endDrag);
+daysEl.addEventListener('keydown',e=>{
+  const g=e.target.closest('.grip');if(!g||!['ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();
+  const i=+g.dataset.g,j=i+(e.key=='ArrowUp'?-1:1);if(j<0||j>=st.blocks.length)return;
+  [st.blocks[i],st.blocks[j]]=[st.blocks[j],st.blocks[i]];commit('');daysEl.querySelector(`[data-g="${j}"]`)?.focus();
+});
+document.addEventListener('keydown',e=>{if(e.key=='Escape')closeSheet()});
+sb.addEventListener('submit',e=>{e.preventDefault();const f=e.target;if(f.id!='nf')return;const i=+f.dataset.i;st.blocks[i].note=document.getElementById('ntext').value.trim().slice(0,80);closeSheet();commit(st.blocks[i].note?'Note saved':'')});
+function startOf(i){let s=0;for(let k=0;k<i;k++)s+=st.blocks[k].n;return s}
+document.getElementById('addg').addEventListener('submit',e=>{e.preventDefault();const i=document.getElementById('addt'),t=i.value.trim();if(!t)return;st.extra=(st.extra||[]).concat({id:Date.now().toString(36),t,s:aisleOf(t)});i.value='';keep();list();toast('Added '+t)});
+document.getElementById('list').addEventListener('click',e=>{const b=e.target.closest('[data-q],[data-pk],[data-unpk],[data-rmx],[data-rmw]');if(!b)return;const d=b.dataset;
+  if(d.q){const i=d.q.lastIndexOf('|'),k=d.q.slice(0,i),n=Math.max(1,qtyOf(k)+Number(d.q.slice(i+1)));st.qty[k]=n}
+  else if(d.pk){const x=items().flatMap(([s,a])=>a).find(y=>y.k==d.pk),pk=x&&packOf(x.t);if(pk){st.pack[d.pk]=pk.lab;st.qty[d.pk]=Math.max(1,Math.ceil(qtyOf(d.pk)/pk.n));toast('Switched to '+pk.lab)}}
+  else if(d.unpk){delete st.pack[d.unpk];st.qty[d.unpk]=1}
+  else if(d.rmx){st.extra=st.extra.filter(x=>x.id!=d.rmx)}
+  else if(d.rmw){st.dropw=(st.dropw||[]).concat(d.rmw)}
+  keep();list()});
+document.getElementById('sfilt').addEventListener('click',e=>{const b=e.target.closest('[data-sf]');if(!b)return;SF2=b.dataset.sf;list()});
+document.getElementById('list').addEventListener('click',e=>{const b=e.target.closest('[data-mv]');if(!b)return;const k=b.dataset.mv,x=items().flatMap(([s,a])=>a).find(y=>y.k==k);if(!x)return;const nw=storeOf(x)=='Publix'?'Walmart':'Publix';st.store[k]=nw;keep();list();toast('Moved to '+nw)});
+{const d=D.deals;document.getElementById('dealnote').textContent=d?`Store picks are estimates. Items with a Publix BOGO found in this week's ad (${d.ad_dates}) go to Publix; everything else goes to Walmart, which is usually lower on everyday prices. Tap a store tag to move an item.`:'Store picks are estimates: Walmart for everyday prices. Tap a store tag to move an item.'}
+document.getElementById('gfilt').addEventListener('click',e=>{const b=e.target.closest('[data-gf]');if(!b)return;GF=b.dataset.gf;list()});
+document.getElementById('list').addEventListener('change',e=>{const k=e.target.dataset.k;if(!k)return;st.have=e.target.checked?st.have.concat(k):st.have.filter(x=>x!=k);keep();e.target.closest('label').classList.toggle('done',e.target.checked)});
+reflow();render();
+addEventListener('tosspon-db',e=>{if(e.detail.mine||!e.detail.paths.includes('week/'+KEY))return;const w=self.TossponStore.get('week/'+KEY);if(!w||!Array.isArray(w.blocks))return;st=Object.assign({blocks:initial(),tray:[],have:[],store:{},extra:[],qty:{},pack:{}},w);st.blocks=st.blocks.filter(b=>b.k!='meal'||M[b.id]);st.tray=st.tray.filter(b=>M[b.id]);try{localStorage.setItem(KEY,JSON.stringify(st))}catch(_){}reflow();render()});
+}
+</script>
+</body>
+</html>

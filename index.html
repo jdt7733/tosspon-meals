@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tosspon Meals</title>
+<meta name="theme-color" content="#fbf2e2">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Tosspon Meals">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/app-180.png">
+<link rel="icon" href="icons/app-192.png">
+<link rel="stylesheet" href="fonts/fonts.css">
+<style>
+:root{color-scheme:light dark;--bar:light-dark(#fbf2e2,#2b231d);--ink:light-dark(#3a2a22,#f3e7d6);--muted:light-dark(#6e5d52,#c2b19f);--red:light-dark(#b8382b,#e0705f);--line:light-dark(#e6d6bd,#473a2f)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;background:var(--bar);color:var(--ink);font:16px/1.4 Figtree,system-ui,sans-serif;overflow:hidden}
+#views{flex:1;position:relative;padding-top:env(safe-area-inset-top)}
+iframe{position:absolute;inset:env(safe-area-inset-top) 0 0 0;width:100%;height:calc(100% - env(safe-area-inset-top));border:0;display:none;background:#fff}
+iframe.on{display:block}
+nav{display:flex;border-top:2px solid var(--line);background:var(--bar);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:58px;padding:6px 4px 4px;border:0;background:none;color:var(--muted);font:600 13px/1.2 Figtree,system-ui,sans-serif;cursor:pointer}
+nav button img{width:28px;height:28px;border-radius:7px;opacity:.6;filter:saturate(.6)}
+nav button[aria-selected=true]{color:var(--red)}
+nav button[aria-selected=true] img{opacity:1;filter:none;box-shadow:0 0 0 2px var(--red)}
+nav button:focus-visible{outline:3px solid var(--red);outline-offset:-3px}
+#net{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(66px + env(safe-area-inset-bottom));background:#3a2a22;color:#fff7ea;font-size:13px;padding:6px 12px;border-radius:99px;display:none;z-index:5}
+#net.on{display:block}
+</style>
+</head>
+<body>
+<div id="views">
+  <iframe id="v-week" title="This week's meal plan" allow="web-share; clipboard-write"></iframe>
+  <iframe id="v-box" title="Recipe box" allow="web-share; clipboard-write"></iframe>
+</div>
+<div id="net" role="status"></div>
+<nav role="tablist" aria-label="Sections">
+  <button role="tab" id="t-week" data-v="week" aria-selected="true"><img src="icons/tab-plan.png" alt="">This week</button>
+  <button role="tab" id="t-box" data-v="box" aria-selected="false"><img src="icons/tab-box.png" alt="">Recipe box</button>
+</nav>
+<script src="store.js"></script>
+<script>
+{
+const src={week:'week.html',box:'recipebox.html'};
+function tab(v){
+  if(!src[v])v='week';
+  for(const k in src){
+    const f=document.getElementById('v-'+k),on=k==v;
+    if(on&&!f.src)f.src=src[k];
+    f.classList.toggle('on',on);
+    document.getElementById('t-'+k).setAttribute('aria-selected',on);
+  }
+  try{localStorage.setItem('tossponTab',v)}catch(_){}
+  if(location.hash.slice(1)!=v)history.replaceState(null,'','#'+v);
+}
+window.tab=tab;
+document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b)tab(b.dataset.v)});
+addEventListener('hashchange',()=>tab(location.hash.slice(1)));
+let first=location.hash.slice(1);try{first=first||localStorage.getItem('tossponTab')}catch(_){}
+tab(first||'week');
+// load the other section in the background so it opens instantly
+setTimeout(()=>{for(const k in src){const f=document.getElementById('v-'+k);if(!f.src)f.src=src[k]}},1500);
+
+const net=document.getElementById('net');let netT;
+function say(t,ms){net.textContent=t;net.classList.add('on');clearTimeout(netT);if(ms)netT=setTimeout(()=>net.classList.remove('on'),ms)}
+addEventListener('offline',()=>say('No internet. Everything still works here; store links wait for a connection.',5000));
+addEventListener('online',()=>{say('Back online',2000);pull()});
+
+// Shared data published with the app (Claude's weekly and nightly runs update it). Newer edits win.
+async function pull(){
+  try{const r=await fetch('shared.json',{cache:'no-cache'});if(r.ok){const j=await r.json();TossponStore.merge(j.docs)}}catch(_){}
+}
+pull();
+
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.register('sw.js').catch(()=>{});
+  let reloading=false;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{
+    if(reloading)return;reloading=true;say('Updated to the newest plan',2500);
+    for(const k in src){const f=document.getElementById('v-'+k);if(f.src)f.contentWindow.location.reload()}
+  });
+}
+}
+</script>
+</body>
+</html>
