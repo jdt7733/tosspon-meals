@@ -29,6 +29,19 @@ nav button[aria-selected=true] img{opacity:1;filter:none;box-shadow:0 0 0 2px va
 nav button:focus-visible{outline:3px solid var(--red);outline-offset:-3px}
 #net{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(66px + env(safe-area-inset-bottom));background:#3a2a22;color:#fff7ea;font-size:13px;padding:6px 12px;border-radius:99px;display:none;z-index:5}
 #net.on{display:block}
+#sy{flex:0 0 76px}
+#sy .dot{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--line);font-size:16px;line-height:1}
+#sy[data-s=ok] .dot{border-color:#4f7a4a;color:#4f7a4a}#sy[data-s=bad] .dot{border-color:var(--red);color:var(--red)}
+dialog{border:0;border-radius:16px;padding:20px;width:min(92vw,440px);background:var(--bar);color:var(--ink);box-shadow:0 12px 40px rgb(0 0 0/.35)}
+dialog::backdrop{background:rgb(30 25 20/.45)}
+dialog h2{font:400 34px/1 'Jersey 10',Georgia,serif;color:var(--red);margin:0 0 8px}
+dialog p{margin:8px 0;color:var(--muted)}
+dialog label{display:block;font-weight:600;margin-top:12px}
+dialog input{width:100%;font:16px Figtree,system-ui,sans-serif;padding:11px 12px;border:1.5px solid var(--line);border-radius:10px;background:light-dark(#fffaf1,#211b17);color:var(--ink);margin-top:6px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.row button{min-height:44px;padding:0 16px;border-radius:99px;border:0;font:600 15px Figtree,system-ui,sans-serif;background:var(--red);color:#fff;cursor:pointer}
+.row button.q{background:none;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line)}
+#sst{font-weight:600;color:var(--ink)}
 </style>
 </head>
 <body>
@@ -40,8 +53,21 @@ nav button:focus-visible{outline:3px solid var(--red);outline-offset:-3px}
 <nav role="tablist" aria-label="Sections">
   <button role="tab" id="t-week" data-v="week" aria-selected="true"><img src="icons/tab-plan.png" alt="">This week</button>
   <button role="tab" id="t-box" data-v="box" aria-selected="false"><img src="icons/tab-box.png" alt="">Recipe box</button>
+  <button id="sy" data-s="off" aria-haspopup="dialog"><span class="dot" aria-hidden="true">&#8635;</span><span id="syl">Sync</span></button>
 </nav>
+<dialog id="sd" aria-labelledby="sdh">
+  <h2 id="sdh">Sync</h2>
+  <p id="sst"></p>
+  <p id="slast"></p>
+  <p>Changes on this phone are saved here first, then shared through the family's GitHub file whenever there's signal. If both phones change the same thing, the later change wins.</p>
+  <form id="sf">
+    <label for="skey">Sync key</label>
+    <input id="skey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste the key Jason sent you">
+    <div class="row"><button type="submit">Save key</button><button type="button" class="q" id="snow">Sync now</button><button type="button" class="q" id="soff">Remove key</button><button type="button" class="q" id="sclose">Close</button></div>
+  </form>
+</dialog>
 <script src="store.js"></script>
+<script src="sync.js"></script>
 <script>
 {
 const src={week:'week.html',box:'recipebox.html'};
@@ -74,6 +100,23 @@ async function pull(){
   try{const r=await fetch('shared.json',{cache:'no-cache'});if(r.ok){const j=await r.json();TossponStore.merge(j.docs)}}catch(_){}
 }
 pull();
+
+// sync button and sheet
+const sy=document.getElementById('sy'),sd=document.getElementById('sd'),sst=document.getElementById('sst'),slast=document.getElementById('slast'),skey=document.getElementById('skey');
+function showSync(st){
+  const has=TossponSync.hasKey();
+  sy.dataset.s=!has?'off':st.ok===false?'bad':st.ok?'ok':'off';
+  document.getElementById('syl').textContent=!has?'Sync off':st.ok===false?'Sync issue':'Sync';
+  sst.textContent=st.msg||(has?'Sync is on.':'Sync is off on this phone. Add the sync key to turn it on.');
+  const t=TossponSync.last();slast.textContent=t?'Last synced '+new Date(t).toLocaleString('en-US',{weekday:'short',hour:'numeric',minute:'2-digit'}):'';
+  skey.placeholder=has?'Key saved on this phone':'Paste the key Jason sent you';
+}
+TossponSync.on(showSync);showSync(TossponSync.state());
+sy.addEventListener('click',()=>{showSync(TossponSync.state());sd.showModal()});
+document.getElementById('sclose').addEventListener('click',()=>sd.close());
+document.getElementById('sf').addEventListener('submit',async e=>{e.preventDefault();const k=skey.value.trim();if(!k)return;skey.value='';sst.textContent='Checking the key…';await TossponSync.setKey(k);showSync(TossponSync.state())});
+document.getElementById('snow').addEventListener('click',async()=>{sst.textContent='Syncing…';await TossponSync.sync();showSync(TossponSync.state())});
+document.getElementById('soff').addEventListener('click',()=>{TossponSync.setKey(null);showSync(TossponSync.state())});
 
 if('serviceWorker' in navigator){
   navigator.serviceWorker.register('sw.js').catch(()=>{});

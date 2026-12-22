@@ -1,8 +1,8 @@
 // Tosspon app offline engine. build_app.py fills in VERSION and FILES.
 // A new build changes VERSION, so phones fetch the new files the next time
 // they are online and switch over by themselves.
-const VERSION = '0767db48d8f2';
-const FILES = ["./", "fonts/Figtree-400.woff2", "fonts/Fraunces-700.woff2", "fonts/Inter-400.woff2", "fonts/Jersey10-400.woff2", "fonts/Mali-400.woff2", "fonts/Mali-500.woff2", "fonts/fonts.css", "icons/app-180.png", "icons/app-192.png", "icons/app-512.png", "icons/tab-box.png", "icons/tab-plan.png", "index.html", "manifest.webmanifest", "recipebox.html", "store.js", "week.html"];
+const VERSION = '49bd0f99cbe7';
+const FILES = ["./", "fonts/Figtree-400.woff2", "fonts/Fraunces-700.woff2", "fonts/Inter-400.woff2", "fonts/Jersey10-400.woff2", "fonts/Mali-400.woff2", "fonts/Mali-500.woff2", "fonts/fonts.css", "icons/app-180.png", "icons/app-192.png", "icons/app-512.png", "icons/tab-box.png", "icons/tab-plan.png", "index.html", "manifest.webmanifest", "recipebox.html", "store.js", "sync.js", "week.html"];
 const CACHE = 'tosspon-' + VERSION;
 
 self.addEventListener('install', e => {
